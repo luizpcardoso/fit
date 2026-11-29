@@ -1,6 +1,7 @@
 import { FormScrollView as ScrollView } from '@/components/form-scroll-view';
 import { FormInput as TextInput } from '@/components/form-input';
 import MaterialCommunityIcons from '@/components/icon';
+import { BottomSheet } from '@/components/bottom-sheet';
 import { ContextHelp } from '@/components/context-help';
 import type {
   GroupDetails,
@@ -15,7 +16,6 @@ import { useCallback, useState, type ReactNode } from "react";
 import * as ImagePicker from 'expo-image-picker';
 import {
   ActivityIndicator,
-  Modal,
   Pressable,
   StyleSheet,
   Switch,
@@ -24,7 +24,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/auth/auth-context";
-import { CardShadow, Radius, Scrim, Type, type AppPalette } from "@/constants/theme";
+import { CardShadow, Radius, Type, type AppPalette } from "@/constants/theme";
 import { useAppTheme } from "@/theme/theme-provider";
 import { confirmAction, showDialog, showToast } from "@/components/app-dialog";
 import { GroupJoinAdmin } from "@/components/group-join-admin";
@@ -86,6 +86,9 @@ export default function GroupManage() {
   const [loadError, setLoadError] = useState("");
   const [inviting, setInviting] = useState(false);
   const [roleMember, setRoleMember] = useState<GroupMember | null>(null);
+  // The sheet keeps showing the last member while it slides away.
+  const [shownRoleMember, setShownRoleMember] = useState(roleMember);
+  if (roleMember && roleMember !== shownRoleMember) setShownRoleMember(roleMember);
   const [roleSaving, setRoleSaving] = useState(false);
   const [roleError, setRoleError] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -434,6 +437,7 @@ export default function GroupManage() {
                   <TextInput
                     accessibilityLabel="Identificador de quem você quer convidar"
                     accessibilityHint="Mínimo de 3 caracteres"
+                    autoFocus={section === "invite"}
                     value={username}
                     onChangeText={setUsername}
                     onSubmitEditing={() => void invite()}
@@ -659,22 +663,17 @@ export default function GroupManage() {
           </>
         ) : null}
       </ScrollView>
-      <Modal visible={Boolean(roleMember)} transparent animationType="slide" onRequestClose={() => { if (!roleSaving) setRoleMember(null); }}>
-        <View style={s.overlay}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Fechar" style={StyleSheet.absoluteFill} onPress={() => { if (!roleSaving) setRoleMember(null); }} />
-          <SafeAreaView edges={["bottom"]} style={s.sheet}>
-            <View style={s.sheetHeader}>
-              <View style={s.flex}>
-                <Text accessibilityRole="header" style={s.sheetTitle}>Função de {roleMember?.user.displayName}</Text>
-                <Text style={s.sectionSubtitle}>Escolha o que essa pessoa pode fazer no grupo.</Text>
-              </View>
-              <Pressable accessibilityRole="button" accessibilityLabel="Fechar seletor de função" disabled={roleSaving} onPress={() => setRoleMember(null)} style={s.smallAction}>
-                <MaterialCommunityIcons name="close" size={20} color={c.text} />
-              </Pressable>
-            </View>
+      <BottomSheet
+        visible={Boolean(roleMember)}
+        onClose={() => { if (!roleSaving) setRoleMember(null); }}
+        title={`Função de ${shownRoleMember?.user.displayName ?? ''}`}
+        subtitle="Escolha o que essa pessoa pode fazer no grupo."
+        closeLabel="Fechar seletor de função"
+        backdropLabel="Fechar seletor de função"
+      >
             <View accessibilityRole="radiogroup" style={s.roleOptions}>
               {assignableRoles.map((role) => {
-                const checked = roleMember?.role === role;
+                const checked = shownRoleMember?.role === role;
                 return <Pressable key={role} accessibilityRole="radio" aria-checked={checked} aria-disabled={roleSaving} disabled={roleSaving} onPress={() => roleMember && void applyRole(roleMember, role)} style={[s.roleOption, checked && s.roleOptionChecked]}>
                   <MaterialCommunityIcons name={checked ? "radiobox-marked" : "radiobox-blank"} size={22} color={checked ? c.link : c.textMuted} />
                   <View style={s.flex}>
@@ -686,9 +685,7 @@ export default function GroupManage() {
             </View>
             {roleSaving ? <ActivityIndicator accessibilityLabel="Salvando função" color={c.link} /> : null}
             {roleError ? <Text accessibilityRole="alert" style={s.errorText}>{roleError}</Text> : null}
-          </SafeAreaView>
-        </View>
-      </Modal>
+      </BottomSheet>
     </SafeAreaView>
   );
 }
@@ -779,10 +776,6 @@ const styles = (c: AppPalette) =>
     groupAvatar:{width:64,height:64,borderRadius:22,backgroundColor:c.primarySoft,alignItems:'center',justifyContent:'center'},
     groupAvatarText:{color:c.onPrimarySoft,fontWeight:'800',fontSize:18},
     mediaActions:{flexDirection:'row',flexWrap:'wrap',gap:8},
-    overlay: { flex: 1, backgroundColor: Scrim, justifyContent: "flex-end" },
-    sheet: { width: "100%", maxWidth: 720, alignSelf: "center", backgroundColor: c.surface, borderTopLeftRadius: Radius.xxl, borderTopRightRadius: Radius.xxl, padding: 20, gap: 12 },
-    sheetHeader: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
-    sheetTitle: { ...Type.title, color: c.text, fontWeight: "800" },
     roleOptions: { gap: 8 },
     roleOption: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: Radius.md, borderWidth: 1, borderColor: c.border },
     roleOptionChecked: { borderColor: c.primary, backgroundColor: c.primarySoft },

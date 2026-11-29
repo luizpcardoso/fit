@@ -2,14 +2,13 @@ import { FormScrollView as ScrollView } from '@/components/form-scroll-view';
 import { FormInput as TextInput } from '@/components/form-input';
 import { SceneBanner, SceneThumb } from '@/components/scene';
 import MaterialCommunityIcons from '@/components/icon';
-import { ScreenHeader } from '@/components/screen-header';
+import { FixedScreenHeader } from '@/components/screen-header';
 import { ContextHelp } from "@/components/context-help";
 import type { GroupInvite, GroupSummary } from "@fit/contracts";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Modal,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -18,11 +17,12 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/auth/auth-context";
-import { CardShadow, Radius, Scrim, Type, type AppPalette } from "@/constants/theme";
+import { CardShadow, Radius, Type, type AppPalette } from "@/constants/theme";
 import { useAppTheme } from "@/theme/theme-provider";
 import { confirmAction, showToast } from "@/components/app-dialog";
 import { groupErrorMessage, roleLabel } from "@/utils/groups";
 import { GroupMediaImage } from '@/components/group-media-image';
+import { BottomSheet } from '@/components/bottom-sheet';
 
 export default function SocialGroups() {
   const { colors: c } = useAppTheme();
@@ -42,6 +42,18 @@ export default function SocialGroups() {
   const decidingRef = useRef(false);
   const openCreate = () => { setCreateError(""); setShowCreate(true); };
   const closeCreate = () => { if (!saving) setShowCreate(false); };
+  const createdId = useRef<string | null>(null);
+  const afterCreateClosed = () => {
+    const id = createdId.current;
+    if (!id) return;
+    createdId.current = null;
+    setName("");
+    setDescription("");
+    // A new group is empty: offer the invite step right away instead of leaving it to be found in Gerenciar.
+    void confirmAction({ title: "Grupo criado", message: "Convide pessoas pelo @usuário ou gere um código para compartilhar.", confirmLabel: "Convidar pessoas", cancelLabel: "Agora não" }).then(invite => {
+      router.push(invite ? { pathname: "/group-manage", params: { id, section: "invite" } } : { pathname: "/group-detail", params: { id } });
+    });
+  };
   const load = useCallback(async () => {
     setError("");
     try {
@@ -76,12 +88,10 @@ export default function SocialGroups() {
         name: name.trim(),
         description: description.trim() || null,
       });
-      setName("");
-      setDescription("");
+      // The form is cleared and the group opens only after the sheet leaves, so no empty sheet slides over the next screen.
+      createdId.current = created.id;
       setShowCreate(false);
-      showToast("Grupo criado.");
       void load();
-      router.push({ pathname: "/group-detail", params: { id: created.id } });
     } catch (failure) {
       setCreateError(groupErrorMessage(failure, { invalid: "Confira o nome (mínimo de 2 caracteres) e a descrição.", server: "Não foi possível criar o grupo. Tente novamente." }));
     } finally {
@@ -115,6 +125,7 @@ export default function SocialGroups() {
   };
   return (
     <SafeAreaView style={s.safe} edges={["top"]}>
+      <FixedScreenHeader backLabel="Comunidade" onBack={() => router.dismissTo('/groups')} />
       <ScrollView
         refreshControl={
           <RefreshControl
@@ -126,7 +137,6 @@ export default function SocialGroups() {
         contentContainerStyle={s.content}
         showsVerticalScrollIndicator={false}
       >
-        <ScreenHeader backLabel="Comunidade" onBack={() => router.dismissTo('/groups')} />
         <View style={s.header}>
           <View style={s.flex}>
             <Text accessibilityRole="header" style={s.title}>
@@ -137,7 +147,7 @@ export default function SocialGroups() {
             </Text>
           </View>
           <ContextHelp
-            title="Seus grupos e convites"
+            title="Como funcionam os grupos"
             paragraphs={[
               "Esta área reúne seus grupos e convites em um só lugar. Os grupos são privados. Um convite só dá acesso depois que você aceita na seção Convites recebidos.",
               "Você vê as publicações feitas a partir da sua entrada mais recente no grupo.",
@@ -163,7 +173,7 @@ export default function SocialGroups() {
             </Pressable>
           </View>
         ) : null}
-        <SceneBanner scene="groups" eyebrow="Seus grupos" title="Juntos, cada passo rende mais" height={112} />
+        <SceneBanner scene="groups" eyebrow="Comunidade" title="Juntos, cada passo rende mais" height={112} />
         {invites.length ? (
           <View style={s.section}>
             <View style={s.sectionTitle}>
@@ -281,25 +291,16 @@ export default function SocialGroups() {
           ))}
         </View>
       </ScrollView>
-      <Modal
+      <BottomSheet
         visible={showCreate}
-        transparent
-        animationType="slide"
-        onRequestClose={closeCreate}
+        onClose={closeCreate}
+        onClosed={afterCreateClosed}
+        form
+        title="Novo grupo"
+        subtitle="Você será o proprietário. O grupo é privado: só entra quem você convidar ou aprovar pelo código."
+        closeLabel="Fechar criação de grupo"
+        backdropLabel="Fechar criação de grupo"
       >
-        <View style={s.overlay}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Fechar" style={StyleSheet.absoluteFill} onPress={closeCreate} />
-          <ScrollView keyboardLayout="layout" style={s.sheet} contentContainerStyle={s.sheetContent}>
-            <View style={s.sheetHandle} />
-            <View style={s.sheetHeader}>
-              <View style={s.flex}>
-                <Text accessibilityRole="header" style={s.sheetTitle}>Novo grupo</Text>
-                <Text style={s.meta}>Você será o proprietário. O grupo é privado e só entra quem você convidar.</Text>
-              </View>
-              <Pressable accessibilityRole="button" accessibilityLabel="Fechar criação de grupo" disabled={saving} onPress={closeCreate} style={s.close}>
-                <MaterialCommunityIcons name="close" size={21} color={c.text} />
-              </Pressable>
-            </View>
             <Text style={s.label}>Nome</Text>
             <TextInput
               accessibilityLabel="Nome do grupo"
@@ -324,7 +325,7 @@ export default function SocialGroups() {
               style={[s.input, s.textarea]}
             />
             {createError ? <Text accessibilityRole="alert" style={s.createError}>{createError}</Text> : null}
-            {name.trim().length < 2 ? <Text style={s.meta}>O nome precisa de pelo menos 2 caracteres.</Text> : null}
+            {name.length > 0 && name.trim().length < 2 ? <Text style={s.meta}>O nome precisa de pelo menos 2 caracteres.</Text> : null}
             <Pressable accessibilityRole="button"
               aria-disabled={saving || name.trim().length < 2} aria-busy={saving}
               disabled={saving || name.trim().length < 2}
@@ -340,9 +341,7 @@ export default function SocialGroups() {
                 <Text style={s.primaryText}>Criar grupo</Text>
               )}
             </Pressable>
-          </ScrollView>
-        </View>
-      </Modal>
+      </BottomSheet>
     </SafeAreaView>
   );
 }
@@ -522,43 +521,6 @@ const styles = (c: AppPalette) =>
     },
     errorText: { color: c.danger },
     link: { color: c.link, fontWeight: "800" },
-    overlay: {
-      flex: 1,
-      backgroundColor: Scrim,
-      justifyContent: "flex-end",
-    },
-    sheet: {
-      backgroundColor: c.surface,
-      borderTopLeftRadius: 28,
-      borderTopRightRadius: 28,
-      maxHeight: '90%',
-      flexGrow: 0,
-    },
-    sheetContent: { padding: 22, paddingBottom: 34, gap: 10 },
-    sheetHandle: {
-      width: 44,
-      height: 4,
-      borderRadius: 4,
-      backgroundColor: c.border,
-      alignSelf: "center",
-      marginBottom: 4,
-    },
-    sheetHeader: {
-      gap: 12,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      marginBottom: 5,
-    },
-    sheetTitle: { fontSize: 22, fontWeight: "800", color: c.text },
-    close: {
-      width: 44,
-      height: 44,
-      borderRadius: 16,
-      backgroundColor: c.surfaceSoft,
-      alignItems: "center",
-      justifyContent: "center",
-    },
     label: { fontSize: 12, fontWeight: "800", color: c.text },
     input: {
       borderWidth: 1,

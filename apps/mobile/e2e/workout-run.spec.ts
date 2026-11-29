@@ -133,8 +133,8 @@ for (const theme of ['light', 'dark']) test(`Home mantém treino ativo e permite
   await page.screenshot({ path: `artifacts/ux-review/workout-run-${theme}-history.png`, fullPage: true });
   // Complete whole exercises from the exercise menu, undo to the partial state, and recover completion offline.
   await waitForApiBudget(request, apiURL);
+  // A division chosen beforehand starts without the confirmation screen.
   await page.goto(`/workout-run?planId=${plan.id}&divisionId=${plan.divisions[0].id}`);
-  await page.getByRole('button', { name: 'Iniciar treino A', exact: true }).click();
   await expect(page.getByLabel('Carga de Supino teste, em quilos', { exact: true })).toHaveValue('40', { timeout: 20000 });
   await primary.click();
   await expect(page.getByLabel('1 de 3 séries concluídas', { exact: true })).toBeVisible();

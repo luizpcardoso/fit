@@ -43,7 +43,9 @@ export function previewQueuedMeal(request: MealSyncEntry, cache: StoredMeals, ti
     totals = dietMacros(option.items, request.input.quantities);
     items = option.items.map((item, index) => ({ id: `${request.id}-${index}`, foodId: null, foodName: item.food.name, servingAmount: item.food.servingAmount, servingUnit: item.food.servingUnit, quantity: request.input.quantities[index], ...dietMacros([item], [request.input.quantities[index]]), fiber: null }));
   }
-  return { id: request.id, name, category, mode, date: request.input.date, time: request.input.time, ...totals, fiber: totals.fiber ?? null, items, createdAt: timestamp, updatedAt: timestamp };
+  // A queued diet meal already counts as that prescribed meal for the day.
+  const diet = request.kind === 'diet' ? { diet: { assignmentId: request.input.assignmentId, mealIndex: request.input.mealIndex, optionIndex: request.input.optionIndex } } : {};
+  return { id: request.id, ...diet, name, category, mode, date: request.input.date, time: request.input.time, ...totals, fiber: totals.fiber ?? null, items, createdAt: timestamp, updatedAt: timestamp };
 }
 
 /**
@@ -109,7 +111,9 @@ export function createMealSync(options: { owner: string; api: Api; uuid(): strin
       } catch (cause) {
         assertActive(); if (!retryable(cause)) throw cause;
         error = 'Sem conexão. Usando os dados disponíveis neste aparelho.'; publish();
-        return data[key]?.value ?? [];
+        // Nothing cached yet: an empty list would read as "you have none". Let the screen show the failure.
+        if (!data[key]) throw cause;
+        return data[key].value;
       }
     });
     return generation === cacheGeneration ? result : references(key, fetcher);

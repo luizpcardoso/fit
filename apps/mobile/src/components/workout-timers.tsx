@@ -7,6 +7,14 @@ export function formatWorkoutTime(ms: number) {
   const seconds = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(seconds / 3600).toString().padStart(2, '0')}:${Math.floor(seconds / 60 % 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`;
 }
+/** Finished duration for summaries: "54 s", "12 min", "1 h 05 min". The live clock keeps `formatWorkoutTime`. */
+export function formatWorkoutDuration(ms: number) {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  if (seconds < 60) return `${seconds} s`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`;
+}
 export function WorkoutTimers({ progress: p }: { progress: WorkoutRunProgress }) {
   const { colors: c } = useAppTheme(), [now, setNow] = useState(() => Date.now());
   useEffect(() => {

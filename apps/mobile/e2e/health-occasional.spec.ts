@@ -50,7 +50,7 @@ test('eventuais, imagens e gaveta integram com a API sem alterar 7/10 da rotina'
   await expect(page.getByText('14:45 · tomada registrada')).toBeVisible();
   await page.getByRole('button', { name: 'Desfazer tomada de Dor eventual às 10:30', exact: true }).click();
   await expect(page.getByText('10:30 · tomada registrada')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Fechar registro diário', exact: true }).click();
+  await page.getByRole('button', { name: 'Fechar', exact: true }).click();
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Ver rotina de hoje, 7 de 10 feitas', exact: true })).toBeVisible({ timeout: 30000 });
   await expect(page.getByText('1 tomada eventual', { exact: true })).toBeVisible();

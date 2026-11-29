@@ -272,7 +272,7 @@ export default function MyProfessionals() {
 
 const styles = (c: AppPalette) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.background },
-  content: { padding: 20, gap: 16, maxWidth: 760, width: "100%", alignSelf: "center" },
+  content: { padding: 20, gap: 16, maxWidth: 720, width: "100%", alignSelf: "center" },
   title: { ...Type.display, fontWeight: "800", color: c.text },
   muted: { ...Type.body, color: c.textMuted },
   link: { ...Type.body, color: c.link, fontWeight: "800" },

@@ -19,16 +19,14 @@ export function formatDecimalValue(value: number | null | undefined) {
   return value == null || !Number.isFinite(value) ? '' : String(value).replace('.', ',');
 }
 
+/** Body weight in kg: digits with an optional comma ("80", "80,5"); up to 3 integer and 2 decimal digits. */
 export function formatWeightInput(value: string) {
-  const digits = value.replace(/\D/g, '').replace(/^0+(?=\d{3})/, '').slice(0, 7);
-  if (!digits) return '';
-  const padded = digits.padStart(3, '0');
-  return `${padded.slice(0, -2)},${padded.slice(-2)}`;
+  return formatDecimalInput(value, 3, 2);
 }
 
 export function formatWeightValue(value: number | null | undefined) {
   if (value == null || !Number.isFinite(value)) return '';
-  return value.toFixed(2).replace('.', ',');
+  return String(Math.round(value * 100) / 100).replace('.', ',');
 }
 
 export function formatPhoneInput(value: string) {

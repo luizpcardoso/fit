@@ -1,10 +1,11 @@
 import { InjectableIllustration } from '@/components/injectable-illustration';
+import { SheetModal } from '@/components/bottom-sheet';
 import { RetroactiveHealthModal } from '@/components/retroactive-health-modal';
 import { SceneThumb } from '@/components/scene';
 import { useAuth } from "@/auth/auth-context";
 import { InjectableForm } from "@/components/injectable-form";
 import { InformationModal } from "@/components/information-modal";
-import { CardShadow, Scrim, type AppPalette } from "@/constants/theme";
+import { CardShadow, type AppPalette } from "@/constants/theme";
 import { confirmAction, showToast } from "@/components/app-dialog";
 import { FixedScreenHeader } from "@/components/screen-header";
 import { formatDate, formatRelativeDay, formatShortDate, localDate, parseLocalDate, shiftDate, withPeriod } from "@/utils/dates";
@@ -20,7 +21,6 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -387,8 +387,8 @@ export default function InjectablesScreen() {
           </>
         )}
       </ScrollView>
-      {chartOpen ? <Modal visible transparent animationType="slide" onRequestClose={() => setChartOpen(false)}>
-        <SafeAreaView style={{ flex: 1, justifyContent: 'center', padding: 16, backgroundColor: Scrim }}>
+      <SheetModal visible={chartOpen} align="center" onClose={() => setChartOpen(false)} backdropLabel="Fechar gráfico">
+        <SafeAreaView style={{ flex: 1, justifyContent: 'center' }} pointerEvents="box-none">
           <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 680, alignSelf: 'center', maxHeight: '92%', backgroundColor: c.surface, borderRadius: 24, padding: 16 }}>
             <View style={s.header}><Text accessibilityRole="header" style={[s.sectionTitle, s.grow]}>{CHART_TITLE}</Text><Pressable accessibilityRole="button" accessibilityLabel="Fechar gráfico" onPress={() => setChartOpen(false)} style={s.infoButton}><MaterialCommunityIcons name="close" size={22} color={c.link}/></Pressable></View>
             <ScrollView contentContainerStyle={{ gap: 16, paddingTop: 16 }}>
@@ -501,7 +501,7 @@ export default function InjectablesScreen() {
             </ScrollView>
           </View>
         </SafeAreaView>
-      </Modal> : null}
+      </SheetModal>
       {form !== undefined ? (
         <InjectableForm
           initial={form}

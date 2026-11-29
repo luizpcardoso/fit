@@ -21,8 +21,13 @@ test('campos do app aplicam formatos brasileiros sem alterar o contrato da API',
   assert.equal(isoDateToInput('2001-01-01'), '01/01/2001');
   assert.equal(dateInputToIso('31/02/2001'), null);
   assert.equal(formatHealthTimeInput('1123'), '11:23');
-  assert.equal(formatWeightInput('8120'), '81,20');
-  assert.equal(formatWeightValue(81.2), '81,20');
+  // Peso é digitado como número decimal: "80" é 80 kg, não 0,80 kg.
+  assert.equal(formatWeightInput('80'), '80');
+  assert.equal(formatWeightInput('80,5'), '80,5');
+  assert.equal(formatWeightInput('81.25'), '81,25');
+  assert.equal(formatWeightInput('1234,567'), '123,56');
+  assert.equal(formatWeightValue(81.2), '81,2');
+  assert.equal(formatWeightValue(80), '80');
   assert.equal(formatDecimalInput('174'), '174');
   assert.equal(formatDecimalInput('82.5'), '82,5');
   assert.equal(formatPhoneInput('71999999999'), '(71) 99999-9999');

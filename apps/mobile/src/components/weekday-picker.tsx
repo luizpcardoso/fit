@@ -1,6 +1,7 @@
 import type { AppPalette } from '@/constants/theme';
 import { useAppTheme } from '@/theme/theme-provider';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '@/components/pressable';
 
 /** Segunda = 1 … domingo = 7, mesma convenção da API. */
 export const weekdayOptions = [
@@ -58,8 +59,9 @@ export function WeekdayPicker({ value, onChange, disabled, labelSuffix, shortcut
 
 const styles = (c: AppPalette) => StyleSheet.create({
   root: { gap: 10 },
-  week: { flexDirection: 'row', gap: 6, justifyContent: 'space-between' },
-  day: { flex: 1, minWidth: 39, maxWidth: 70, aspectRatio: 0.9, borderRadius: 16, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  // Seven columns must fit 320 px screens: no fixed minimum width (it overflowed to 309 dp), height keeps the 48 dp target.
+  week: { flexDirection: 'row', gap: 4, justifyContent: 'space-between' },
+  day: { flex: 1, minWidth: 0, maxWidth: 70, minHeight: 48, aspectRatio: 0.9, borderRadius: 16, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center', gap: 2 },
   daySelected: { backgroundColor: c.primary, borderColor: c.primary },
   disabled: { opacity: 0.6 },
   dayText: { color: c.text, fontSize: 14, fontWeight: '800' },

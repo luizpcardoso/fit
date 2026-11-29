@@ -8,8 +8,9 @@ export const formatHealthTimeInput = formatTimeInput;
 export function localDay(now = new Date()) {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
-export function isHealthIntakeLate(entry: Pick<HealthTodayItem, 'consumedAt' | 'time'>, date: string, now = new Date()) {
-  if (entry.consumedAt || !entry.time) return false;
+/** A dose dismissed for the day is neither pending nor late. */
+export function isHealthIntakeLate(entry: Pick<HealthTodayItem, 'consumedAt' | 'time'> & { dismissedAt?: string | null }, date: string, now = new Date()) {
+  if (entry.consumedAt || entry.dismissedAt || !entry.time) return false;
   const today = localDay(now);
   return date < today || (date === today && entry.time < `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
 }

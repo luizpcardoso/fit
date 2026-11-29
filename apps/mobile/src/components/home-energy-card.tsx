@@ -45,8 +45,7 @@ export function HomeEnergyCard({ summary, loading, error, onRefresh, onDetails }
         {spent == null ? <View style={{ gap: 4, padding: 12, borderRadius: 16, backgroundColor: c.surfaceSoft }}>
           <Text style={{ color: c.textMuted, lineHeight: 20 }}>{energy?.missing.includes('supportedAge') ? 'A estimativa automática atende idades de 19 a 78 anos. Você pode informar seu gasto diário na aba Nutrição.' : `Para estimar seu gasto, falta informar: ${listJoin((energy?.missing ?? []).map(key => missingLabels[key]).filter(Boolean))}.`}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
-            {energy?.missing.some(key => key !== 'weightKg' && key !== 'supportedAge') ? <Pressable accessibilityRole="button" onPress={() => router.push('/profile-details')} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: c.link, fontWeight: '700' }}>Completar perfil</Text></Pressable> : null}
-            {energy?.missing.includes('weightKg') ? <Pressable accessibilityRole="button" onPress={() => router.push('/body-measurements')} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: c.link, fontWeight: '700' }}>Registrar peso</Text></Pressable> : null}
+            {energy && energy.missing.length && !energy.missing.includes('supportedAge') ? <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/welcome', params: { only: 'estimate', weight: energy.missing.includes('weightKg') ? '1' : '0' } })} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: c.link, fontWeight: '700' }}>Completar dados</Text></Pressable> : null}
           </View>
         </View> : null}
       </> : null}

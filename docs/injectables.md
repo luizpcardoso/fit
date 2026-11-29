@@ -23,6 +23,8 @@ Para cada aplicação compatível com a unidade atual, a quantidade remanescente
 
 `dose × 0,5 ^ (tempo decorrido / meia-vida)`
 
+O tempo decorrido parte do momento da aplicação (`applied_at`). Marcar a aplicação do dia usa o horário atual; marcar uma data passada, que não informa horário, considera meio-dia de Brasília (15:00 UTC) daquela data, sem ultrapassar o momento do registro. Registros feitos antes dessa regra guardam o horário em que foram marcados.
+
 As contribuições das aplicações são somadas. Aplicações registradas em outra unidade não são somadas e essa exclusão é informada na interface.
 
 ## Privacidade e API

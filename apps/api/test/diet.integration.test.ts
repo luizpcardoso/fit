@@ -195,6 +195,12 @@ test(
       assert.equal(meals[0].items[0].foodName, "Batata");
       assert.equal(meals[0].items[0].quantity, 150);
       assert.equal(meals[0].items[0].foodId, null);
+      // The diary entry names the prescribed meal it came from, so the app can show the day's progress.
+      assert.deepEqual(meals[0].diet, {
+        assignmentId,
+        mealIndex: input.mealIndex,
+        optionIndex: input.optionIndex,
+      });
       const summary = await repo.summary(users[0], input.date);
       assert.equal(summary.consumed?.calories, 120);
       snapshot.data.meals[0].options[0].items[0].food.calories = 999;

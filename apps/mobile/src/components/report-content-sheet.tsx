@@ -1,13 +1,14 @@
 import MaterialCommunityIcons from '@/components/icon';
+import { SheetModal } from '@/components/bottom-sheet';
 import type { GroupReportReason } from '@fit/contracts';
 import { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/auth/auth-context';
 import { showToast } from '@/components/app-dialog';
 import { FormInput } from '@/components/form-input';
 import { FormScrollView } from '@/components/form-scroll-view';
-import { Radius, Scrim, Type, type AppPalette } from '@/constants/theme';
+import { Radius, Type, type AppPalette } from '@/constants/theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import { groupErrorMessage, groupReportReasons } from '@/utils/groups';
 
@@ -41,9 +42,7 @@ function ReportContentForm({ groupId, target, onClose, onSent }: { groupId: stri
     } finally { setSending(false); }
   };
   const subject = target.type === 'comment' ? 'comentário' : 'publicação';
-  return <Modal visible transparent animationType="slide" onRequestClose={close}>
-    <View style={s.overlay}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Fechar" style={StyleSheet.absoluteFill} onPress={close} />
+  return <SheetModal onClose={close} backdropLabel="Fechar denúncia">
       <SafeAreaView edges={['bottom']} style={s.sheet}>
         <FormScrollView keyboardLayout="layout" contentContainerStyle={s.content}>
           <View style={s.header}>
@@ -78,12 +77,10 @@ function ReportContentForm({ groupId, target, onClose, onSent }: { groupId: stri
           {!reason ? <Text style={s.hint}>Escolha um motivo para enviar.</Text> : null}
         </FormScrollView>
       </SafeAreaView>
-    </View>
-  </Modal>;
+  </SheetModal>;
 }
 
 const styles = (c: AppPalette) => StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: Scrim, justifyContent: 'flex-end' },
   sheet: { maxHeight: '92%', width: '100%', maxWidth: 720, alignSelf: 'center', backgroundColor: c.surface, borderTopLeftRadius: Radius.xxl, borderTopRightRadius: Radius.xxl, overflow: 'hidden' },
   content: { padding: 20, gap: 10 },
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },

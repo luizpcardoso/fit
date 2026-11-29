@@ -86,7 +86,8 @@ for (const theme of ['light', 'dark']) test(`ilustrações por treino são escol
   const edited = await (await request.get(`${apiURL}/workout-plans/${id}`, { headers })).json();
   expect(edited.divisions.map((d: { illustrationId: string }) => d.illustrationId)).toEqual(['back', 'chest-shoulders']);
   expect(edited.divisions.map((d: { exercises: unknown[] }) => d.exercises)).toEqual(plan.divisions.map((d: { exercises: unknown[] }) => d.exercises));
-  await page.goto(`/workout-run?planId=${id}&divisionId=${plan.divisions[0].id}`);
+  // Suggested (not chosen) keeps the confirmation screen, where the illustration is checked.
+  await page.goto(`/workout-run?planId=${id}&suggestedDivisionId=${plan.divisions[0].id}`);
   await expect(page.getByRole('img', { name: 'Ilustração de Costas', exact: true })).toBeVisible();
   await page.screenshot({ path: `artifacts/ux-review/workout-illustrations/start-${theme}.png`, fullPage: true });
   expect(await (await request.get(apiURL + '/workout-runs/active', { headers })).json()).toBeNull();

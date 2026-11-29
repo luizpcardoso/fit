@@ -1,13 +1,15 @@
-import { FormScrollView as ScrollView } from './form-scroll-view';
+import { BottomSheet } from './bottom-sheet';
+import MaterialCommunityIcons from './icon';
+import { Pressable } from './pressable';
 import { HealthOccasionalSection } from './health-occasional-section';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { Radius, Type } from '@/constants/theme';
 import { FormInput } from './form-input';
 import { useAuth } from '@/auth/auth-context';
 import { useAppTheme } from '@/theme/theme-provider';
 import { dateInputToIso, formatDateInput, isoDateToInput } from '@/utils/date-input';
-import { localDate, shiftDate } from '@/utils/dates';
+import { formatRelativeDay, formatSpokenDate, localDate, shiftDate } from '@/utils/dates';
 import type { HealthKind } from '@fit/contracts';
 type Row = { id: string; slot: number; name: string; time: string | null; done: boolean };
 export function RetroactiveHealthModal({ kind, onClose, onUpdated }: { kind: HealthKind | 'injectable'; onClose(): void; onUpdated(): Promise<unknown> }) {
@@ -15,6 +17,7 @@ export function RetroactiveHealthModal({ kind, onClose, onUpdated }: { kind: Hea
   const initialDate = shiftDate(localDate(), -1);
   const [input, setInput] = useState(isoDateToInput(initialDate));
   const [date, setDate] = useState(initialDate), [rows, setRows] = useState<Row[]>([]), [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('');
+  const [otherDate, setOtherDate] = useState(false);
   const live = useRef(true), version = useRef(0), writing = useRef(false);
   useEffect(() => { live.current = true; version.current++; return () => { live.current = false; }; }, []);
   const load = useCallback(async (target: string) => {
@@ -46,26 +49,38 @@ export function RetroactiveHealthModal({ kind, onClose, onUpdated }: { kind: Hea
       if (kind === 'injectable') await api.setInjectableApplication(row.id, date, true);
       else await api.setHealthIntake(kind, row.id, date, row.slot, true);
       if (!live.current) return;
-      setMessage('Check registrado na data escolhida. Os demais registros foram preservados.');
+      setMessage('Registrado na data escolhida.');
       await load(date); await onUpdated().catch(() => {});
     } catch { if (live.current) setError('Não foi possível registrar. Atualize a consulta e tente novamente.'); }
     finally { writing.current = false; if (live.current) setBusy(false); }
   };
   const changed = input !== isoDateToInput(date);
-  return <Modal transparent visible animationType="slide" onRequestClose={() => { if (!busy) onClose(); }}><SafeAreaView style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'flex-end' }}><View style={{ maxHeight: '90%', backgroundColor: c.background, borderTopLeftRadius: 24, borderTopRightRadius: 24 }}><ScrollView keyboardLayout="layout" contentContainerStyle={{ padding: 20, gap: 14 }}>
-    <Text accessibilityRole="header" style={{ fontSize: 22, fontWeight: '800', color: c.text }}>Registrar em data anterior</Text>
-    <Text style={{ color: c.textMuted }}>Para uma tomada ou aplicação que aconteceu, mas você esqueceu de marcar. Isto não orienta tomar ou aplicar doses esquecidas.</Text>
-    <Text style={{ color: c.textMuted }}>A lista usa os cadastros ativos e a programação atuais. Se houve mudança de dose ou rotina, não use este registro para representar uma programação antiga diferente.</Text>
-    <Text style={{ color: c.text }}>Data do registro (DD/MM/AAAA)</Text>
-    <FormInput accessibilityLabel="Data do check anterior" value={input} editable={!busy} onChangeText={value => { setInput(formatDateInput(value)); setError(''); setMessage(''); }} keyboardType="number-pad" maxLength={10} style={{ color: c.text, borderWidth: 1, borderColor: c.border, borderRadius: 12, padding: 12 }}/>
-    <Pressable accessibilityRole="button" disabled={busy || loading} onPress={consult} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: c.link, fontWeight: '800' }}>Consultar data</Text></Pressable>
-    {changed ? <Text style={{ color: c.textMuted }}>Consulte a nova data antes de registrar.</Text> : null}
-    {error ? <Text accessibilityRole="alert" style={{ color: c.danger }}>{error}</Text> : null}
-    {message ? <Text accessibilityRole="text" style={{ color: c.success }}>{message}</Text> : null}
-    {loading || busy ? <ActivityIndicator color={c.link}/> : null}
-    {!loading && !error && !changed && !rows.length ? <Text style={{ color: c.textMuted }}>Nenhum registro previsto nesta data pela programação atual.</Text> : null}
-    {!changed && rows.map(row => <View key={`${row.id}:${row.slot}`} style={{ padding: 14, gap: 8, borderWidth: 1, borderColor: c.border, borderRadius: 16, backgroundColor: c.surface }}><Text style={{ color: c.text, fontWeight: '700' }}>{row.name}</Text><Text style={{ color: c.textMuted }}>{row.time ?? (kind === 'injectable' ? 'Aplicação prevista' : `Tomada ${row.slot + 1}`)} · {isoDateToInput(date)}</Text><Pressable accessibilityRole="button" disabled={busy || loading || row.done || Boolean(error)} onPress={() => void register(row)} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: row.done ? c.textMuted : c.link }}>{row.done ? 'Já registrado ✓' : 'Confirmar que realizei nesta data'}</Text></Pressable></View>)}
+  const today = localDate();
+  const recent = Array.from({ length: 7 }, (_, index) => shiftDate(today, -(index + 1)));
+  const pick = (target: string) => { setInput(isoDateToInput(target)); setOtherDate(false); setError(''); setMessage(''); void load(target); };
+  return <BottomSheet visible form onClose={() => { if (!busy) onClose(); }} title="Registrar em data anterior" subtitle="Para o que aconteceu e ficou sem marcar" backdropLabel="Fechar registro em data anterior">
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="radiogroup" accessibilityLabel="Data do registro" contentContainerStyle={{ gap: 8 }}>
+      {recent.map(day => <Pressable key={day} accessibilityRole="radio" accessibilityLabel={formatSpokenDate(day)} aria-checked={!otherDate && day === date} disabled={busy} onPress={() => pick(day)} style={{ minHeight: 48, paddingHorizontal: 14, justifyContent: 'center', borderRadius: Radius.lg, borderWidth: 1, borderColor: !otherDate && day === date ? c.primary : c.border, backgroundColor: !otherDate && day === date ? c.primary : c.surface }}>
+        <Text style={{ ...Type.label, fontWeight: '700', color: !otherDate && day === date ? c.onPrimary : c.text }}>{formatRelativeDay(day)}</Text>
+      </Pressable>)}
+      <Pressable accessibilityRole="radio" aria-checked={otherDate} disabled={busy} onPress={() => setOtherDate(true)} style={{ minHeight: 48, paddingHorizontal: 14, justifyContent: 'center', borderRadius: Radius.lg, borderWidth: 1, borderColor: otherDate ? c.primary : c.border, backgroundColor: otherDate ? c.primarySoft : c.surface }}>
+        <Text style={{ ...Type.label, fontWeight: '700', color: c.text }}>Outra data</Text>
+      </Pressable>
+    </ScrollView>
+    {otherDate ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <FormInput accessibilityLabel="Data do check anterior" value={input} editable={!busy} onChangeText={value => { setInput(formatDateInput(value)); setError(''); setMessage(''); }} keyboardType="number-pad" maxLength={10} placeholder="DD/MM/AAAA" style={{ flex: 1, borderWidth: 1, borderRadius: Radius.md, padding: 12 }}/>
+      <Pressable accessibilityRole="button" disabled={busy || loading} onPress={consult} style={{ minHeight: 48, paddingHorizontal: 16, justifyContent: 'center', borderRadius: Radius.md, backgroundColor: c.surfaceSoft }}><Text style={{ ...Type.label, color: c.link, fontWeight: '800' }}>Consultar data</Text></Pressable>
+    </View> : null}
+    {changed ? <Text style={{ ...Type.caption, color: c.textMuted }}>Consulte a nova data antes de registrar.</Text> : null}
+    {error ? <Text accessibilityRole="alert" style={{ ...Type.label, color: c.danger }}>{error}</Text> : null}
+    {message ? <Text accessibilityLiveRegion="polite" style={{ ...Type.label, color: c.success }}>{message}</Text> : null}
+    {loading ? <ActivityIndicator color={c.link}/> : null}
+    {!loading && !error && !changed && !rows.length ? <Text style={{ ...Type.label, color: c.textMuted }}>Nada previsto nesta data pela programação atual.</Text> : null}
+    {!changed && rows.map(row => <Pressable key={`${row.id}:${row.slot}`} accessibilityRole="button" accessibilityLabel={row.done ? `${row.name}, já registrado` : `Confirmar ${row.name} em ${formatSpokenDate(date)}`} disabled={busy || loading || row.done || Boolean(error)} onPress={() => void register(row)} style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 8, borderRadius: Radius.lg, backgroundColor: row.done ? c.primarySoft : c.surfaceSoft }}>
+      <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: row.done ? c.accent : c.fieldBorder, backgroundColor: row.done ? c.accent : c.surface, alignItems: 'center', justifyContent: 'center' }}>{row.done ? <MaterialCommunityIcons name="check-bold" size={16} color={c.onPrimary}/> : null}</View>
+      <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ ...Type.body, color: c.text, fontWeight: '700' }}>{row.name}</Text><Text style={{ ...Type.caption, color: c.textMuted }}>{row.time ?? (kind === 'injectable' ? 'Aplicação prevista' : `Tomada ${row.slot + 1}`)} · {row.done ? 'já registrado' : 'toque para confirmar'}</Text></View>
+    </Pressable>)}
     {!changed && !loading && kind !== 'injectable' ? <HealthOccasionalSection key={`${kind}:${date}`} kind={kind} date={date} allowPast onUpdated={onUpdated} onBusyChange={setBusy}/> : null}
-    <Pressable accessibilityRole="button" disabled={busy} onPress={onClose} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: c.link, textAlign: 'center', fontWeight: '800' }}>Concluir</Text></Pressable>
-  </ScrollView></View></SafeAreaView></Modal>;
+    <Text style={{ ...Type.caption, color: c.textMuted }}>A lista usa os cadastros e a programação atuais. Serve para marcar o que já aconteceu; não orienta tomar ou aplicar doses esquecidas.</Text>
+  </BottomSheet>;
 }

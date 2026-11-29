@@ -1,4 +1,5 @@
 import { registerPendingLocalChanges } from '@/utils/pending-local-changes';
+import { isLocalDataRetained } from '@/utils/local-data-retention';
 import { createDeferredSync } from '@/utils/deferred-sync';
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type PropsWithChildren } from 'react';
 import { AppState } from 'react-native';
@@ -193,8 +194,8 @@ export function WorkoutRunProvider({ children }: PropsWithChildren) {
     const nativeSubscription = addNativeWorkoutListener(() => { void restoreNative().then(notify).then(() => scheduler.schedule()).catch(() => { if (active) setError('Não foi possível atualizar o controle do treino. Abra a sessão novamente.'); }); });
     return () => {
       active = false; scheduler.dispose(); unregisterPending(); sub.remove(); unsubscribe(); nativeSubscription();
-      // Explicit logout clears local private data; process termination keeps it for recovery.
-      if (owner && currentOwner.current !== owner) void queue.then(async () => { await clearWorkoutStorage(owner); await clearWorkoutStorage(`${owner}.plans`); }).catch(() => {});
+      // Explicit logout clears local private data; session expiry and process termination keep it for recovery.
+      if (owner && currentOwner.current !== owner && !isLocalDataRetained(owner)) void queue.then(async () => { await clearWorkoutStorage(owner); await clearWorkoutStorage(`${owner}.plans`); }).catch(() => {});
       void clearWorkoutNotification().catch(() => {});
     };
   }, [api, user?.id, loading]);

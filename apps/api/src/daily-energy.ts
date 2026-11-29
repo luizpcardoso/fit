@@ -1,4 +1,4 @@
-import type { DailyEnergyEstimate, DailyExpenditure } from '@fit/contracts';
+import { BODY_WEIGHT_MAX_KG, BODY_WEIGHT_MIN_KG, type DailyEnergyEstimate, type DailyExpenditure } from '@fit/contracts';
 
 export type EnergyProfile = { birthDate: string | null; estimationSex: string | null; heightCm: number | null; weightKg: number | null };
 export type EnergyCardio = { calories: number; mode: string; met: number | null; weightKg: number | null; durationMinutes: number | null };
@@ -11,7 +11,7 @@ export function dailyEnergy(date: string, profile: EnergyProfile, workoutCount: 
   if (!profile.birthDate) missing.push('birthDate');
   if (profile.estimationSex !== 'male' && profile.estimationSex !== 'female') missing.push('estimationSex');
   if (!profile.heightCm || profile.heightCm < 80 || profile.heightCm > 250) missing.push('heightCm');
-  if (!profile.weightKg || profile.weightKg <= 0 || profile.weightKg > 500) missing.push('weightKg');
+  if (!profile.weightKg || profile.weightKg < BODY_WEIGHT_MIN_KG || profile.weightKg > BODY_WEIGHT_MAX_KG) missing.push('weightKg');
   let age = 0;
   if (profile.birthDate) {
     const [y, m, d] = date.split('-').map(Number), [by, bm, bd] = profile.birthDate.split('-').map(Number);

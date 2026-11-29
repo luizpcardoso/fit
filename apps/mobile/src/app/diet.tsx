@@ -3,7 +3,9 @@ import { formatNumber } from '@/utils/numbers';
 import { router, useFocusEffect } from 'expo-router';
 import MaterialCommunityIcons from '@/components/icon';
 import { SceneThumb } from '@/components/scene';
-import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Modal, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Pressable } from '@/components/pressable';
+import { SkeletonCard, SkeletonGroup } from '@/components/skeleton';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { DietView } from '@fit/contracts';
 import { useMealSync } from '@/components/meal-sync-provider';
@@ -13,16 +15,19 @@ import { DietExpiry, DietMealRows, DietOptionTabs, DietPlanTabs } from '@/compon
 import { InformationModal } from '@/components/information-modal';
 import { showToast } from '@/components/app-dialog';
 import { ScreenHeader } from '@/components/screen-header';
-import { localDate } from '@/utils/dates';
+import { formatDate, localDate, withPeriod } from '@/utils/dates';
 export default function DietScreen() {
-  const { api } = useMealSync(); const { colors: c } = useAppTheme();
+  const { api, cachedSummary } = useMealSync(); const { colors: c } = useAppTheme();
   const [rows,setRows] = useState<DietView[]>([]);
   const [loading,setLoading] = useState(true), [refreshing,setRefreshing] = useState(false), [error,setError] = useState('');
   const [dietId,setDietId] = useState<string | null>(null), [mealIndex,setMealIndex] = useState<number | null>(null);
   const [selection,setSelection] = useState<DietSelection | null>(null);
   const [selectedOptions,setSelectedOptions] = useState<Record<string,Record<number,number>>>({});
   const [history,setHistory] = useState(false), [information,setInformation] = useState(false);
-  const load = useCallback(async () => { setError(''); try { setRows(await api.listDiets()); } catch { setError('Não foi possível carregar suas dietas. Confira sua conexão.'); } finally { setLoading(false);setRefreshing(false); } },[api]);
+  const load = useCallback(async () => { setError('');
+    // Today's diary tells which prescribed meals were already recorded; the plan still opens without it.
+    void api.getNutritionSummary(localDate()).catch(() => {});
+    try { setRows(await api.listDiets()); } catch { setError('Não foi possível carregar suas dietas. Confira sua conexão.'); } finally { setLoading(false);setRefreshing(false); } },[api]);
   useFocusEffect(useCallback(() => {void load();},[load]));
   const diets = rows.filter(row => history || row.status === 'active');
   const diet = diets.find(row => row.id === dietId) ?? diets[0];
@@ -32,17 +37,20 @@ export default function DietScreen() {
     return {calories:sum.calories+macros.calories,protein:sum.protein+macros.protein,carbs:sum.carbs+macros.carbs,fat:sum.fat+macros.fat};
   },{calories:0,protein:0,carbs:0,fat:0}) ?? {calories:0,protein:0,carbs:0,fat:0};
   const total = totals.calories;
+  const today = cachedSummary(localDate());
+  const done = new Set((today?.meals ?? []).flatMap(item => item.diet && item.diet.assignmentId === diet?.id ? [item.diet.mealIndex] : []));
+  const tracking = diet?.status === 'active' && today !== null;
   const meal = mealIndex == null ? undefined : diet?.meals[mealIndex];
   const optionIndex = mealIndex == null ? 0 : options[mealIndex] ?? 0;
   const option = meal?.options[optionIndex] ?? meal?.options[0];
   const iconButton = { minWidth:44,minHeight:44,alignItems:'center' as const,justifyContent:'center' as const };
   return <SafeAreaView style={{flex:1,backgroundColor:c.background}}>
     <View style={{paddingHorizontal:16,paddingTop:4,paddingBottom:8,borderBottomWidth:1,borderColor:c.border,gap:2,backgroundColor:c.surface}}>
-      <ScreenHeader backLabel="Nutrição" onBack={() => router.canGoBack() ? router.back() : router.replace('/nutrition')}/>
+      <ScreenHeader backLabel="Nutrição" onBack={() => router.canGoBack() ? router.back() : router.dismissTo('/nutrition')}/>
       <Text accessibilityRole="header" style={{fontSize:24,fontWeight: '800',color:c.text}}>Minha dieta</Text>
     </View>
     <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => {setRefreshing(true);void load();}}/>} contentContainerStyle={{padding:16,gap:14,maxWidth:760,width:'100%',alignSelf:'center',paddingBottom:32}}>
-      {loading ? <ActivityIndicator accessibilityLabel="Carregando dietas" color={c.link}/> : null}
+      {loading && !rows.length ? <SkeletonGroup label="Carregando dietas" style={{gap:10}}><SkeletonCard lines={2}/><SkeletonCard lines={3}/></SkeletonGroup> : null}
       {error ? <View><Text accessibilityRole="alert" style={{color:c.danger}}>{error}</Text><Pressable accessibilityRole="button" onPress={() => void load()} style={{minHeight:44,justifyContent:'center'}}><Text style={{color:c.link}}>Tentar novamente</Text></Pressable></View> : null}
       <DietPlanTabs diets={diets} selected={diet?.id} onSelect={id => {setDietId(id);setMealIndex(null);}}/>
       {diet ? <>
@@ -50,10 +58,11 @@ export default function DietScreen() {
           <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text style={{flex:1,color:c.text,fontSize:18,fontWeight:'800'}}>{diet.name}</Text><Pressable accessibilityRole="button" accessibilityLabel="Orientações da dieta" onPress={() => setInformation(true)} style={iconButton}><MaterialCommunityIcons name="information-outline" size={23} color={c.link}/></Pressable></View>
           <Text style={{color:c.textMuted,fontSize:12}}>Por {diet.authorName}{diet.status !== 'active' ? ' · Dieta anterior' : ''}</Text>
           <Text style={{color:c.text,fontWeight:'700'}}>{diet.meals.length} refeições · {Math.round(total)} kcal planejadas</Text>
+          {tracking ? <View style={{gap:6}}><View accessibilityRole="progressbar" accessibilityLabel="Refeições da dieta registradas hoje" accessibilityValue={{min:0,max:diet.meals.length,now:done.size}} style={{height:8,borderRadius:4,backgroundColor:c.surfaceSoft,overflow:'hidden'}}><View style={{height:'100%',borderRadius:4,width:`${diet.meals.length ? Math.min(1,done.size/diet.meals.length)*100 : 0}%`,backgroundColor:c.accent}}/></View><Text style={{color:c.textMuted,fontSize:13}}>Hoje: {done.size} de {diet.meals.length} {diet.meals.length === 1 ? 'refeição registrada' : 'refeições registradas'}</Text></View> : null}
           <DietExpiry diet={diet}/>
-          <Text style={{color:c.textMuted,fontSize:12,lineHeight:18}}>Toque em uma refeição para ver alimentos e alternativas. O planejamento não conta como consumo.</Text>
+          <Text style={{color:c.textMuted,fontSize:12,lineHeight:18}}>Toque em uma refeição para ver alimentos e alternativas. O planejamento só conta como consumo quando você registra.</Text>
         </View>
-        <DietMealRows diet={diet} options={options} onSelect={setMealIndex}/>
+        <DietMealRows diet={diet} options={options} done={tracking ? done : undefined} onSelect={setMealIndex}/>
       </> : !loading && !error ? <View style={{paddingVertical:24,gap:12}}><SceneThumb scene="thumbDiet" size={88}/><Text style={{color:c.text,fontWeight:'800',fontSize:18}}>Nenhuma dieta disponível</Text><Text style={{color:c.textMuted,lineHeight:20}}>Seu profissional pode enviar uma dieta. Aceite as sugestões para consultar o planejamento aqui.</Text><Pressable accessibilityRole="button" onPress={() => router.push('/my-professionals')} style={{minHeight:44,justifyContent:'center'}}><Text style={{color:c.link}}>Abrir meus profissionais</Text></Pressable></View> : null}
       <Pressable accessibilityRole="button" onPress={() => {setHistory(value => !value);setMealIndex(null);}} style={{minHeight:44,justifyContent:'center'}}><Text style={{color:c.link}}>{history ? 'Mostrar apenas dietas atuais' : 'Ver também dietas anteriores'}</Text></Pressable>
     </ScrollView>
@@ -70,7 +79,7 @@ export default function DietScreen() {
         {diet.status === 'active' ? <View style={{padding:16,borderTopWidth:1,borderColor:c.border}}><Pressable accessibilityRole="button" onPress={() => {setSelection({assignmentId:diet.id,mealIndex,optionIndex});setMealIndex(null);}} style={{backgroundColor:c.primaryStrong,padding:16,borderRadius: 16,minHeight:48,alignItems:'center'}}><Text style={{color:c.onPrimary,fontWeight:'800'}}>Registrar esta opção no diário</Text></Pressable></View> : <Text style={{color:c.textMuted,padding:16}}>Dieta anterior disponível apenas para consulta.</Text>}
       </SafeAreaView>
     </Modal> : null}
-    {information && diet ? <InformationModal title="Orientações da dieta" paragraphs={[`Estimativa diária das opções selecionadas: ${Math.round(totals.calories)} kcal · Proteínas ${formatNumber(totals.protein)} g · Carboidratos ${formatNumber(totals.carbs)} g · Gorduras ${formatNumber(totals.fat)} g.`,diet.objective || 'Sem objetivo adicional informado.',diet.notes || 'Sem orientações adicionais.',diet.expiresAt ? `Validade ${diet.expired ? 'encerrada em' : 'até'} ${new Date(diet.expiresAt).toLocaleDateString('pt-BR')}.` : 'Sem prazo definido.', 'As opções de uma refeição são alternativas. A estimativa diária soma uma opção por refeição; registrar consumo não altera a prescrição.']} onClose={() => setInformation(false)}/> : null}
-    {selection ? <DietMealForm date={localDate()} selection={selection} onClose={() => setSelection(null)} onSave={async input => {await api.recordDietMeal(input);setSelection(null);showToast('Refeição salva neste aparelho. O envio acontece automaticamente.');}}/> : null}
+    {information && diet ? <InformationModal title="Orientações da dieta" paragraphs={[`Estimativa diária das opções selecionadas: ${Math.round(totals.calories)} kcal · Proteínas ${formatNumber(totals.protein)} g · Carboidratos ${formatNumber(totals.carbs)} g · Gorduras ${formatNumber(totals.fat)} g.`,diet.objective || 'Sem objetivo adicional informado.',diet.notes || 'Sem orientações adicionais.',diet.expiresAt ? withPeriod(`Validade ${diet.expired ? 'encerrada em' : 'até'} ${formatDate(localDate(new Date(diet.expiresAt)))}`) : 'Sem prazo definido.', 'As opções de uma refeição são alternativas. A estimativa diária soma uma opção por refeição; registrar consumo não altera a prescrição.']} onClose={() => setInformation(false)}/> : null}
+    {selection ? <DietMealForm date={localDate()} selection={selection} onClose={() => setSelection(null)} onSave={async input => {await api.recordDietMeal(input);setSelection(null);showToast('Refeição registrada.');}}/> : null}
   </SafeAreaView>;
 }

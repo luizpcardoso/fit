@@ -19,6 +19,8 @@ Na aba Saúde, o card Mente abre uma tela com:
 
 Quando o check-in de hoje é “Muito mal”, o card de apoio sobe para logo abaixo do resumo, com o botão “Ver formas de apoio” que rola até ele. No formulário, escolher “Muito mal” mostra o atalho para ligar ao CVV e o botão “Ver formas de apoio”, que fecha o check-in e leva ao card. Emoções e textos usam formas neutras de gênero (“Com calma”, “Com motivação”, “Você não precisa passar por isso sem apoio”). Cada dia do gráfico tem leitura acessível com data e humor (ou “sem registro”).
 
+Fechar o check-in (X ou voltar do Android) com humor, emoções, influências ou anotação alterados pede confirmação antes de descartar; sem alterações, fecha direto.
+
 Existe no máximo um check-in por usuário e data. Um novo envio para a mesma data substitui o registro daquele dia.
 
 ## Privacidade e segurança

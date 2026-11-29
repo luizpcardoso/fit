@@ -308,7 +308,9 @@ export type UpdateFoodInput = z.infer<typeof updateFoodSchema>;
 export type Food = FoodInput & { id: string; createdAt: string; updatedAt: string };
 export type MealItem = NutritionValues & { id: string; foodId: string | null; foodName: string; servingAmount: number; servingUnit: FoodInput['servingUnit']; quantity: number };
 export type MealInput = z.infer<typeof mealInputSchema>;
-export type Meal = NutritionValues & { id: string; syncId?: string; name: string; category?: MealCategory | null; date: string; time: string; mode: 'items' | 'direct'; items: MealItem[]; createdAt: string; updatedAt: string };
+/** Which prescribed meal a diary entry came from; absent for meals typed by the person. */
+export type MealDietOrigin = { assignmentId: string; mealIndex: number; optionIndex: number };
+export type Meal = NutritionValues & { id: string; syncId?: string; diet?: MealDietOrigin; name: string; category?: MealCategory | null; date: string; time: string; mode: 'items' | 'direct'; items: MealItem[]; createdAt: string; updatedAt: string };
 export type FavoriteMeal = NutritionValues & { id: string; name: string; category?: MealCategory | null; mode: 'items' | 'direct'; items: MealItem[]; createdAt: string; updatedAt: string };
 export const mealSyncEntrySchema = z.discriminatedUnion('kind', [
   z.strictObject({ id: z.uuid(), cancelled: z.boolean().optional(), kind: z.literal('meal'), input: mealInputSchema }),
@@ -319,11 +321,19 @@ export const mealSyncBatchSchema = z.strictObject({ entries: z.array(mealSyncEnt
 export type MealSyncEntry = z.infer<typeof mealSyncEntrySchema>;
 export type MealSyncResult = { id: string; status: 'saved'; meal: Meal | null } | { id: string; status: 'rejected'; code: string; message: string };
 
+/** Plausible adult body weight; outside this range the value is almost certainly a typo. */
+export const BODY_WEIGHT_MIN_KG = 20;
+export const BODY_WEIGHT_MAX_KG = 350;
+export const bodyWeightKgSchema = z.number().min(BODY_WEIGHT_MIN_KG).max(BODY_WEIGHT_MAX_KG);
+/** Plausible body circumference (waist, arm, thigh...). */
+export const BODY_CIRCUMFERENCE_MIN_CM = 10;
+export const BODY_CIRCUMFERENCE_MAX_CM = 300;
+
 export const activityFactorSchema = z.enum(['sedentary', 'light', 'moderate', 'active', 'very_active']);
 export const manualExpenditureSchema = z.strictObject({ date: localDateSchema, mode: z.literal('manual'), totalCalories: z.number().positive().max(30000), source: z.string().trim().max(120).nullable().optional() });
 export const estimatedExpenditureSchema = z.strictObject({
   date: localDateSchema, mode: z.literal('estimated'), gender: z.enum(['female', 'male']), birthDate: localDateSchema,
-  heightCm: z.number().min(80).max(250), weightKg: z.number().positive().max(500), activityLevel: activityFactorSchema, exerciseCalories: z.number().min(0).max(10000),
+  heightCm: z.number().min(80).max(250), weightKg: bodyWeightKgSchema, activityLevel: activityFactorSchema, exerciseCalories: z.number().min(0).max(10000),
 });
 export const dailyExpenditureInputSchema = z.discriminatedUnion('mode', [manualExpenditureSchema, estimatedExpenditureSchema]);
 export type DailyExpenditureInput = z.infer<typeof dailyExpenditureInputSchema>;
@@ -341,9 +351,9 @@ export type DailyEnergyEstimate = {
 // balance/status use energyEstimate (automatic estimate or saved override); expenditure is only the explicit saved override.
 export type DailyNutritionSummary = { energyEstimate?: DailyEnergyEstimate; consumptionGoal: import('./nutrition-goal.js').ConsumptionGoal; date: string; consumed: NutritionValues | null; expenditure: DailyExpenditure | null; balance: number | null; status: 'deficit' | 'surplus' | 'balanced' | 'incomplete'; meals: Meal[] };
 
-const optionalMeasureSchema = z.number().positive().max(500).nullable().optional();
+const optionalMeasureSchema = z.number().min(BODY_CIRCUMFERENCE_MIN_CM).max(BODY_CIRCUMFERENCE_MAX_CM).nullable().optional();
 export const bodyMeasurementInputSchema = z.strictObject({
-  date: localDateSchema, weightKg: optionalMeasureSchema, waistCm: optionalMeasureSchema, abdomenCm: optionalMeasureSchema, hipsCm: optionalMeasureSchema,
+  date: localDateSchema, weightKg: bodyWeightKgSchema.nullable().optional(), waistCm: optionalMeasureSchema, abdomenCm: optionalMeasureSchema, hipsCm: optionalMeasureSchema,
   chestCm: optionalMeasureSchema, leftArmCm: optionalMeasureSchema, rightArmCm: optionalMeasureSchema, leftThighCm: optionalMeasureSchema,
   rightThighCm: optionalMeasureSchema, notes: z.string().trim().max(500).nullable().optional(),
 }).refine(value => Object.entries(value).some(([key, item]) => key !== 'date' && key !== 'notes' && item != null), 'Informe ao menos uma medida.');
@@ -362,7 +372,7 @@ export const estimatedCardioSessionInputSchema = z.strictObject({
   activity: cardioActivitySchema,
   intensity: cardioIntensitySchema,
   durationMinutes: cardioDurationSchema,
-  weightKg: z.number().positive().max(500),
+  weightKg: bodyWeightKgSchema,
 });
 export const manualCardioSessionInputSchema = z.strictObject({
   date: localDateSchema,
@@ -372,6 +382,9 @@ export const manualCardioSessionInputSchema = z.strictObject({
   source: z.string().trim().min(2).max(120),
 });
 export const cardioSessionInputSchema = z.discriminatedUnion('mode', [estimatedCardioSessionInputSchema, manualCardioSessionInputSchema]);
+/** Editing keeps the session on its original day, so group posts about it stay true. */
+export const cardioSessionUpdateSchema = z.discriminatedUnion('mode', [estimatedCardioSessionInputSchema.omit({ date: true }), manualCardioSessionInputSchema.omit({ date: true })]);
+export type CardioSessionUpdate = z.infer<typeof cardioSessionUpdateSchema>;
 export type CardioActivity = z.infer<typeof cardioActivitySchema>;
 export type CardioIntensity = z.infer<typeof cardioIntensitySchema>;
 export type CardioSessionInput = z.infer<typeof cardioSessionInputSchema>;

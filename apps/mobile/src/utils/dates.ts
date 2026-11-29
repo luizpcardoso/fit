@@ -14,6 +14,11 @@ export function shiftDate(value: string, days: number) {
   date.setDate(date.getDate() + days);
   return localDate(date);
 }
+/** Seven consecutive days around `value` for a day strip, never going past `today`. */
+export function daysAround(value: string, today = localDate()) {
+  const last = shiftDate(value, 3) > today ? today : shiftDate(value, 3);
+  return Array.from({ length: 7 }, (_, index) => shiftDate(last, index - 6));
+}
 /** "30/10/2026" */
 export function formatDate(value: string) {
   return parseLocalDate(value).toLocaleDateString('pt-BR');

@@ -193,3 +193,17 @@ test('refeições: perfil, peso, treino e cardio invalidam o resumo; a própria 
   for (const path of ['/nutrition/meal-sync', '/auth/login', '/auth/me/avatar', '/workout-goal', '/workout-runs/abc', '/groups', '/supplements/abc/intake'])
     assert.equal(affectsNutritionSummary(path), false, path);
 });
+
+test('sem conexão e sem cache, a lista de alimentos falha em vez de parecer vazia', async () => {
+  let stored: StoredMeals | null = null, online = false;
+  const api = { listFoods: async () => { if (!online) throw new TypeError('Network request failed'); return [{ id: 'food-1' }]; } } as unknown as ReturnType<typeof createApiClient>;
+  const sync = createMealSync({ owner: 'user-1', api, uuid: randomUUID, onChange: () => {}, storage: { read: async () => stored, write: async value => { stored = value; }, clear: async () => { stored = null; } } });
+  await sync.init();
+  await assert.rejects(sync.api.listFoods(), TypeError);
+  online = true;
+  assert.equal((await sync.api.listFoods()).length, 1);
+  online = false;
+  await sync.invalidate();
+  assert.equal((await sync.api.listFoods()).length, 1, 'com cache, continua usando o que já foi carregado');
+  sync.dispose();
+});

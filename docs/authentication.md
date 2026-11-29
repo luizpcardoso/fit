@@ -6,6 +6,16 @@ Ao abrir o app, o cliente tenta restaurar a sessão pelo armazenamento seguro do
 
 O cadastro solicita nome, sobrenome, telefone, e-mail e senha. E-mails são normalizados para minúsculas e são únicos. Nome, sobrenome, telefone e e-mail são privados e retornados apenas ao próprio usuário autenticado.
 
+## Primeiro acesso
+
+Logo depois de criar a conta pela tela de cadastro, o Início abre `/welcome` uma única vez (estado `welcomePending` do `AuthProvider`, só em memória: recarregar ou entrar em outra sessão não reabre). São três passos, todos opcionais e com “Agora não” e “Pular tudo”:
+
+1. **Objetivo** (`primaryGoal`), salvo no perfil.
+2. **Dados para estimar o gasto**: nascimento, altura, base para estimativas e peso atual. Só campos preenchidos são enviados a `PATCH /auth/me` (deixar em branco nunca apaga o perfil); o peso vira um registro de hoje em Corpo e medidas, criado uma só vez mesmo se a pessoa voltar e avançar de novo.
+3. **Meta semanal**: 1 a 7 treinos, salva como meta flexível (`PUT /workout-goal`); dias planejados continuam no Início.
+
+Enquanto faltar algum dado da estimativa, o lembrete é um só: “Completar dados” no Balanço do Início e no aviso da Nutrição abrem o mesmo passo 2 isolado (`/welcome?only=estimate`), sem o campo de peso quando já existe peso registrado. Edição completa continua em Editar perfil e Corpo e medidas.
+
 ## Sessão e segurança
 
 - Senhas têm entre 8 e 72 caracteres e são armazenadas somente como hash bcrypt.
@@ -15,6 +25,8 @@ O cadastro solicita nome, sobrenome, telefone, e-mail e senha. E-mails são norm
 - Login, cadastro e renovação possuem rate limiting por IP, mesmo quando a requisição traz um Bearer válido. O login usa uma mensagem genérica e executa a comparação bcrypt também para e-mails inexistentes, para não confirmar a existência de contas pela resposta nem pelo tempo.
 - O @usuário padrão vem do primeiro nome (sem acentos) mais 8 caracteres aleatórios, nunca do e-mail; contas antigas mantêm o @ atual. A busca por @usuário trata `_` e `%` literalmente.
 - Logout revoga o refresh token e remove os tokens locais.
+- Ao abrir o app, somente 401 (sessão recusada mesmo após refresh) encerra a sessão. Falta de conexão, limite de requisições (429) e erros do servidor mantêm a conta salva junto dos tokens.
+- Sessão expirada não é logout: as refeições e o treino ainda não enviados ficam no aparelho (`utils/local-data-retention.ts` guarda só o id da conta) e o login mostra “Sua sessão expirou…”. Ao entrar com a mesma conta, a fila sincroniza; ao entrar com outra conta, os dados retidos da anterior são apagados. Logout explícito continua pedindo confirmação e apagando os dados locais.
 - Não há verificação de e-mail nem recuperação de senha nesta primeira versão.
 
 ## Endpoints

@@ -9,7 +9,7 @@ import {GroupUpdatesBadge} from '@/components/group-updates-badge';
 import { HomeAccompanimentCard } from '@/components/home-accompaniment-card';
 import { HomeNutrition } from '@/components/home-nutrition';
 import { useAppTheme } from "@/theme/theme-provider";
-import { Scrim, Type, type AppPalette } from "@/constants/theme";
+import { Type, type AppPalette } from "@/constants/theme";
 import { SceneThumb, type SceneName } from "@/components/scene";
 import MaterialCommunityIcons from '@/components/icon';
 import type {
@@ -21,10 +21,9 @@ import type {
   WorkoutPlan,
 } from "@fit/contracts";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -37,6 +36,7 @@ import {Image} from 'expo-image';
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/auth/auth-context";
 import { HealthTodayModal } from "@/components/health-today-modal";
+import { BottomSheet } from "@/components/bottom-sheet";
 import { CardShadow } from "@/constants/theme";
 import {
   localDay,
@@ -91,7 +91,9 @@ export default function HomeScreen() {
   const { run: workoutRun } = useWorkoutRun();
   const openRun = workoutRun && isWorkoutRunOpen(workoutRun.progress) ? workoutRun : null;
 
-  const { user, api, logout } = useAuth();
+  const { user, api, logout, welcomePending, finishWelcome } = useAuth();
+  // A new account opens the first-access setup once, over Início, so closing it lands here.
+  useEffect(() => { if (!welcomePending) return; finishWelcome(); router.push('/welcome'); }, [welcomePending, finishWelcome]);
   const [goal, setGoal] = useState<WorkoutGoalSummary | null>(null);
   const [plans, setPlans] = useState<WorkoutPlan[]>([]);
   const [goalOpen, setGoalOpen] = useState(false);
@@ -108,6 +110,10 @@ export default function HomeScreen() {
   const groupDashboard=useGroupUpdates();
   const postsUnseen=groupDashboard.postsUnseen??0;
   const [menuOpen, setMenuOpen] = useState(false);
+  // Menu choices run after the sheet has left, so it never stays over the next screen.
+  const menuAction = useRef<(() => void) | null>(null);
+  const chooseMenu = (action: () => void) => { menuAction.current = action; setMenuOpen(false); };
+  const runMenuAction = () => { const action = menuAction.current; menuAction.current = null; action?.(); };
   const [activitiesOpen, setActivitiesOpenState] = useState(false);
   const setActivitiesOpen = (open: boolean) => {
     setActivitiesOpenState(open);
@@ -363,7 +369,7 @@ export default function HomeScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Abrir menu"
                 accessibilityHint="Perfil, profissionais, configurações e sair da conta"
-                onPress={() => setMenuOpen(true)}
+                onPress={() => { menuAction.current = null; setMenuOpen(true); }}
                 style={s.avatar}
               >
                 {user?.avatarUrl?<Image source={{uri:user.avatarUrl}} style={{width:48,height:48,borderRadius: 20}}/>:<Text style={s.avatarText}>
@@ -597,40 +603,18 @@ export default function HomeScreen() {
 
           <HomeCommunity refreshSignal={refreshSignal} />
         </ScrollView>
-        <Modal
-          transparent
+        <BottomSheet
           visible={activitiesOpen || showChecks === '1'}
-          animationType="slide"
-          onRequestClose={() => setActivitiesOpen(false)}
+          onClose={() => setActivitiesOpen(false)}
+          title="Rotina de hoje"
+          subtitle={activitiesLoading
+            ? "Atualizando sua rotina…"
+            : `${completedActivities}/${countedActivities.length} ${countedActivities.length === 1 ? "concluída" : "concluídas"}${dismissedActivities.length ? ` · ${dismissedActivities.length} ${dismissedActivities.length === 1 ? "dispensada" : "dispensadas"}` : ""}`}
+          testID="home-routine-sheet"
+          closeLabel="Fechar rotina de hoje"
+          backdropLabel="Fechar atividades"
+          contentStyle={s.activitiesList}
         >
-          <View style={s.activitiesOverlay}>
-            {/* Backdrop is a sibling, not a parent, so sheet controls are never nested buttons. */}
-            <Pressable accessibilityRole="button" accessibilityLabel="Fechar atividades" style={StyleSheet.absoluteFill} onPress={() => setActivitiesOpen(false)} />
-            <SafeAreaView testID="home-routine-sheet" style={s.activitiesSheet} edges={["bottom"]}>
-              <View style={s.shrink}>
-                <View style={s.sheetHandle} />
-                <View style={s.activitiesHeader}>
-                  <View style={s.flex}>
-                    <Text style={s.activitiesTitle}>Rotina de hoje</Text>
-                    <Text style={s.activitiesSubtitle}>
-                      {activitiesLoading
-                        ? "Atualizando sua rotina…"
-                        : `${completedActivities}/${countedActivities.length} ${countedActivities.length === 1 ? "concluída" : "concluídas"}${dismissedActivities.length ? ` · ${dismissedActivities.length} ${dismissedActivities.length === 1 ? "dispensada" : "dispensadas"}` : ""}`}
-                    </Text>
-                  </View>
-                  <Pressable accessibilityRole="button"
-                    accessibilityLabel="Fechar rotina de hoje"
-                    onPress={() => setActivitiesOpen(false)}
-                    style={s.activitiesClose}
-                  >
-                    <MaterialCommunityIcons
-                      name="close"
-                      size={20}
-                      color={c.textMuted}
-                    />
-                  </Pressable>
-                </View>
-                <ScrollView style={s.shrink} contentContainerStyle={s.activitiesList}>
                   {activityError ? <Text accessibilityRole="alert" style={{ color: c.danger, paddingVertical: 12 }}>{activityError}</Text> : null}
                   {routineErrorText ? <View style={s.activitiesNotice}>
                     <Text accessibilityRole="alert" style={{ color: c.danger }}>{routineErrorText}</Text>
@@ -669,11 +653,7 @@ export default function HomeScreen() {
                       </Text>
                     </View>
                   ) : null}
-                </ScrollView>
-              </View>
-            </SafeAreaView>
-          </View>
-        </Modal>
+        </BottomSheet>
         {healthOpen ? (
           <HealthTodayModal
             key={`${healthOpen}:${todayKey}`}
@@ -717,34 +697,17 @@ export default function HomeScreen() {
             onSave={saveGoal}
           />
         ) : null}
-        <Modal
-          transparent
+        <BottomSheet
           visible={menuOpen}
-          animationType="fade"
-          onRequestClose={() => setMenuOpen(false)}
+          onClose={() => setMenuOpen(false)}
+          onClosed={runMenuAction}
+          title="Menu"
+          closeLabel="Fechar menu"
+          backdropLabel="Fechar menu"
+          contentStyle={s.menuContent}
         >
-          <View style={s.menuOverlay}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Fechar menu" style={StyleSheet.absoluteFill} onPress={() => setMenuOpen(false)} />
-            <View accessibilityViewIsModal style={s.menuSheet}>
-              <View style={s.menuTitleRow}>
-                <Text accessibilityRole="header" style={s.menuTitle}>Menu</Text>
-                <Pressable accessibilityRole="button"
-                  accessibilityLabel="Fechar menu"
-                  onPress={() => setMenuOpen(false)}
-                  style={s.menuClose}
-                >
-                  <MaterialCommunityIcons
-                    name="close"
-                    size={22}
-                    color={c.textMuted}
-                  />
-                </Pressable>
-              </View>
               <Pressable accessibilityRole="button"
-                onPress={() => {
-                  setMenuOpen(false);
-                  router.push("/profile-details");
-                }}
+                onPress={() => chooseMenu(() => router.push("/profile-details"))}
                 style={s.menuItem}
               >
                 <MaterialCommunityIcons
@@ -767,7 +730,7 @@ export default function HomeScreen() {
                 { icon: "cog-outline" as IconName, title: "Configurações", text: "Tema e exibição da tela inicial", path: "/settings" as const },
                 { icon: "message-alert-outline" as IconName, title: "Feedback, sugestões e bugs", text: "Conte como podemos melhorar", path: "/feedback" as const },
               ].map((item) => (
-                <Pressable key={item.path} accessibilityRole="button" onPress={() => { setMenuOpen(false); router.push(item.path); }} style={s.menuItem}>
+                <Pressable key={item.path} accessibilityRole="button" onPress={() => chooseMenu(() => router.push(item.path))} style={s.menuItem}>
                   <MaterialCommunityIcons name={item.icon} size={21} color={c.link} />
                   <View style={s.flex}><Text style={s.menuItemTitle}>{item.title}</Text><Text style={s.menuItemText}>{item.text}</Text></View>
                   <MaterialCommunityIcons name="chevron-right" size={20} color={c.textMuted} />
@@ -775,10 +738,7 @@ export default function HomeScreen() {
               ))}
               <View style={s.menuDivider} />
               <Pressable accessibilityRole="button"
-                onPress={async () => {
-                  setMenuOpen(false);
-                  await logout();
-                }}
+                onPress={() => chooseMenu(() => void logout())}
                 style={s.menuItem}
               >
                 <MaterialCommunityIcons
@@ -791,9 +751,7 @@ export default function HomeScreen() {
                 </Text>
               </Pressable>
               <Text style={s.menuVersion}>Versão {RELEASE_VERSION}</Text>
-            </View>
-          </View>
-        </Modal>
+        </BottomSheet>
       </SafeAreaView>
     </View>
   );
@@ -874,27 +832,6 @@ const createStyles = (c: AppPalette) =>
       justifyContent: "center",
     },
     avatarText: { fontSize: 19, fontWeight: "800", color: c.link },
-    menuOverlay: { flex: 1, backgroundColor: Scrim, justifyContent: "flex-end" },
-    menuSheet: {
-      // Sheets keep a phone-sized column on tablets and desktop web.
-      width: "100%",
-      maxWidth: 560,
-      alignSelf: "center",
-      backgroundColor: c.surface,
-      borderTopLeftRadius: 28,
-      borderTopRightRadius: 28,
-      padding: 20,
-      paddingBottom: 34,
-      gap: 6,
-    },
-    menuTitleRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      paddingBottom: 8,
-    },
-    menuTitle: { fontSize: 20, fontWeight: "800", color: c.text },
-    menuClose: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: c.surfaceSoft },
     menuItem: {
       minHeight: 66,
       flexDirection: "row",
@@ -903,7 +840,8 @@ const createStyles = (c: AppPalette) =>
       paddingHorizontal: 5,
     },
     menuItemTitle: { ...Type.body, fontWeight: "700", color: c.text },
-    menuVersion: { fontSize: 11, color: c.textMuted, textAlign: "center", marginTop: 8, marginBottom: 4 },
+    menuContent: { gap: 6, paddingBottom: 24 },
+    menuVersion: { fontSize: 12, color: c.textMuted, textAlign: "center", marginTop: 8, marginBottom: 4 },
     menuItemText: { fontSize: 12, color: c.textMuted, marginTop: 2 },
     menuDivider: { height: 1, backgroundColor: c.border, marginVertical: 5 },
     heroAdjust: { width: 44, height: 44, borderRadius: 12, backgroundColor: c.surfaceSoft, alignItems: "center", justifyContent: "center" },
@@ -1062,46 +1000,7 @@ const createStyles = (c: AppPalette) =>
     todayNextError: { color: c.danger },
     todayTitleLate: { color: c.warning },
     activitiesNotice: { gap: 8, paddingVertical: 12 },
-    activitiesOverlay: { flex: 1, backgroundColor: Scrim, justifyContent: "flex-end" },
-    activitiesSheet: {
-      width: "100%",
-      maxWidth: 560,
-      alignSelf: "center",
-      maxHeight: "82%",
-      backgroundColor: c.surface,
-      borderTopLeftRadius: 28,
-      borderTopRightRadius: 28,
-      paddingBottom: 8,
-    },
-    sheetHandle: {
-      width: 42,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: c.border,
-      alignSelf: "center",
-      marginTop: 9,
-    },
-    activitiesHeader: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      padding: 18,
-      borderBottomWidth: 1,
-      borderBottomColor: c.border,
-    },
-    activitiesTitle: { fontSize: 21, fontWeight: "800", color: c.text },
-    activitiesSubtitle: { fontSize: 12, color: c.textMuted, marginTop: 2 },
-    activitiesClose: {
-      width: 44,
-      height: 44,
-      borderRadius: 16,
-      backgroundColor: c.surfaceSoft,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    // Sem encolher, a lista ultrapassa o maxHeight da folha e o último item fica fora da tela.
-    shrink: { flexShrink: 1 },
-    activitiesList: { paddingHorizontal: 18, paddingBottom: 18 },
+    activitiesList: { gap: 0, paddingTop: 4 },
     todayCount: { fontSize: 20, fontWeight: '800', color: c.link, fontVariant: ['tabular-nums'] },
     activityGroupHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 12, paddingBottom: 4 },
     activityGroupTitle: { fontSize: 12, fontWeight: '800', letterSpacing: .4, color: c.textMuted, textTransform: 'uppercase' },

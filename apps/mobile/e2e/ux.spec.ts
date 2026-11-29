@@ -34,7 +34,6 @@ test('postagem abre ao finalizar com todos os grupos marcados, permite escolher 
   const created=await post(request,'/workout-plans',{name:'Ficha E2E',divisions:[{name:'Treino A',exercises:[{name:'Agachamento',sets:3,reps:'10'}]}]});
   const plan=await(await request.get(apiURL+`/workout-plans/${created.id}`,{headers})).json();
   await page.goto(`/workout-run?planId=${plan.id}&divisionId=${plan.divisions[0].id}`);
-  await page.getByRole('button',{name:'Iniciar treino A',exact:true}).click();
   await page.getByTestId('complete-exercise-button').click();
   await page.getByRole('button',{name:'Finalizar treino agora',exact:true}).click();
   await page.getByRole('button',{name:'Finalizar treino',exact:true}).last().click();
@@ -101,7 +100,7 @@ test('Home: conclusão direta e refeição atualizam dados persistidos',async({p
   await page.getByLabel('Nome da refeição',{exact:true}).fill('Almoço E2E');
   await page.getByLabel('Calorias (kcal)',{exact:true}).fill('500');
   await page.getByRole('button',{name:'Salvar',exact:true}).click();
-  await expect(page.getByText('Refeição salva neste aparelho.',{exact:true})).toBeVisible();
+  await expect(page.getByText('Refeição registrada.',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Sincronizar refeições agora',exact:true}).click();
   await expect(page.getByTestId('meal-sync-status')).toHaveCount(0);
   const summary=await(await request.get(apiURL+`/nutrition/summary?date=${date()}`,{headers})).json();expect(summary.consumed.calories).toBe(500);expect(summary.consumed.protein).toBe(0);expect(summary.consumptionGoal.remainingCalories).toBe(1500);expect(errors).toEqual([]);
@@ -114,7 +113,7 @@ test('injetáveis: gráfico abre, alterna e fecha',async({page,request})=>{
   await page.getByLabel('Fechar gráfico').click();await expect(page.getByLabel('Fechar gráfico')).toHaveCount(0);expect(errors).toEqual([]);
 });
 test('Mente: atalho, ação única e persistência',async({page,request})=>{
-  const errors=await login(page,request);await page.goto('/');await page.getByRole('button',{name:/^Mente/}).click();
+  const errors=await login(page,request);await page.goto('/');await page.getByRole('button',{name:'Ações rápidas: treino, refeição, cardio e mais',exact:true}).click();await page.getByRole('button',{name:/^Mente/}).click();
   await expect(page.getByText('Fazer check-in',{exact:true})).toHaveCount(0);
   await page.getByRole('button',{name:'Como se sente hoje?'}).click();await page.getByText('Bem',{exact:true}).click();await page.getByText('Salvar',{exact:true}).first().click();
   await expect(page.getByText('Seu check-in de hoje')).toBeVisible();expect(errors).toEqual([]);
@@ -190,9 +189,10 @@ test('Home: balanço estimado explica cálculo e registra somente calorias', asy
   await page.getByRole('tab',{name:'Balanço',exact:true}).click();
   await expect(page.getByText('−1.900 kcal',{exact:true})).toBeVisible();
   await expect(page.getByText('2.400 kcal',{exact:true})).toBeVisible();
-  const removed=await request.delete(apiURL+`/nutrition/expenditures/${date()}`,{headers});
-  expect(removed.status()).toBe(204);
+  // Removing through the screen also refreshes the day cached on the device.
   await page.goto('/nutrition');
+  await page.getByRole('button',{name:'Excluir gasto ajustado desta data',exact:true}).click();
+  await page.getByRole('button',{name:'Excluir gasto',exact:true}).click();
   await expect(page.getByText('−1.840 kcal',{exact:true})).toBeVisible();
   await page.getByLabel('Dia anterior',{exact:true}).click();
   await expect(page.getByText('Gasto indisponível',{exact:true})).toBeVisible();
@@ -270,7 +270,7 @@ test('Grupos: avatar e badge legíveis nos temas claro e escuro', async ({page,r
     return (values[1]+0.05)/(values[0]+0.05);
   });
   for (const theme of ['dark','light']) {
-    await page.goto('/groups');
+    await page.goto('/social-groups');
     await page.evaluate(value => localStorage.setItem('fit.appearance.theme',value),theme);
     await page.reload();
     const badge = page.getByText('Proprietário',{exact:true});

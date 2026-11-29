@@ -1,6 +1,5 @@
 import { FormKeyboardAvoidingView } from '@/components/form-keyboard-avoiding-view';
 import { SceneThumb } from '@/components/scene';
-import { FormScrollView as ScrollView } from '@/components/form-scroll-view';
 import { FormInput as TextInput } from '@/components/form-input';
 import MaterialCommunityIcons from '@/components/icon';
 import { ApiClientError } from "@fit/api-client";
@@ -223,6 +222,8 @@ export default function SocialFeedScreen({ groupId: id }: { groupId?: string }) 
       setPublishError("Não foi possível abrir a galeria. Tente novamente.");
     }
   };
+  const published = useRef(false);
+  const clearPublishedDraft = () => { if (!published.current) return; published.current = false; setText(""); setPhoto(null); };
   const publish = async () => {
     if (!id || publishLock.current || (!text.trim() && !photo)) return;
     publishLock.current = true;
@@ -233,8 +234,8 @@ export default function SocialFeedScreen({ groupId: id }: { groupId?: string }) 
         text: text.trim() || null,
         photoDataUrl: photo?.dataUrl ?? null,
       });
-      setText("");
-      setPhoto(null);
+      // The draft is cleared after the sheet leaves, so an empty editor never slides over the feed.
+      published.current = true;
       setComposerOpen(false);
       goToTop();
       await load();
@@ -375,8 +376,7 @@ export default function SocialFeedScreen({ groupId: id }: { groupId?: string }) 
           <Pressable accessibilityRole="button" onPress={() => void load()} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={s.link}>Tentar novamente</Text></Pressable>
         </View> : null}</View>}
         ListEmptyComponent={loading ? <SkeletonGroup label="Carregando publicações" style={{ gap: 12 }}><SkeletonCard lines={3} action/><SkeletonCard lines={2} action/><SkeletonCard lines={3}/></SkeletonGroup> : !error ? <View style={s.empty}>
-          <MaterialCommunityIcons name="post-outline" size={30} color={c.link}/>
-          {unified ? <SceneThumb scene="thumbGroups" size={88}/> : null}
+          {unified ? <SceneThumb scene="thumbGroups" size={88}/> : <MaterialCommunityIcons name="post-outline" size={30} color={c.link}/>}
           <Text style={s.emptyTitle}>{unified ? "Aqui começam suas conexões" : "O feed está tranquilo"}</Text>
           <Text style={s.emptyText}>{unified ? 'As publicações dos seus grupos aparecem aqui. Crie um grupo ou aceite um convite para começar.' : canPost ? 'Compartilhe a primeira publicação pelo menu inferior.' : 'As próximas publicações e conquistas aparecerão aqui.'}</Text>
         {unified ? <Pressable accessibilityRole="button" onPress={()=>router.push('/social-groups')} style={s.feedPill}><Text style={s.link}>Explorar meus grupos e convites</Text></Pressable> : null}</View> : undefined}
@@ -437,7 +437,8 @@ export default function SocialFeedScreen({ groupId: id }: { groupId?: string }) 
                 </View>
               </View>
             ) : null}
-            {(
+            {/* Only when there is something to summarize: an empty row left a 44 px gap above Curtir/Comentar. */}
+            {post.reactionCounts.some(item => item.count > 0) || post.commentCount ? (
               <View style={s.engagementSummary}>
                 {post.reactionCounts.some(item => item.count > 0) ? <Pressable accessibilityRole="button"
                   accessibilityLabel={`Ver quem reagiu (${post.reactionCounts.reduce((total, item) => total + item.count, 0)})`}
@@ -461,7 +462,7 @@ export default function SocialFeedScreen({ groupId: id }: { groupId?: string }) 
                   </Pressable>
                 ) : null}
               </View>
-            )}
+            ) : null}
             <View style={s.postActions}>
               <ReactionControl counts={post.reactionCounts} onReact={reaction => react(post, reaction)} open={reactionPicker === post.id} onOpenChange={open => setReactionPicker(current => open ? post.id : current === post.id ? null : current)}/>
               {reactionPicker === post.id ? null : <Pressable accessibilityRole="button"
@@ -492,12 +493,16 @@ export default function SocialFeedScreen({ groupId: id }: { groupId?: string }) 
         </View> : <Text style={s.restrictedText}>Somente administradores podem publicar. Você pode acompanhar e reagir.</Text>}
       </Animated.View> : null}
       </View>
-      <Modal visible={composerOpen} transparent animationType="slide" onRequestClose={() => {if (!publishLock.current) setComposerOpen(false);}}>
-        <View style={s.composerOverlay}>
-          <SafeAreaView edges={['bottom']} style={s.composerSheet}>
-            <View style={s.composerHeading}><Text accessibilityRole="header" style={s.commentsTitle}>Nova publicação</Text><Pressable accessibilityRole="button" accessibilityLabel="Fechar editor de publicação" disabled={publishing} onPress={() => setComposerOpen(false)} style={s.iconButton}><MaterialCommunityIcons name="close" size={22} color={c.text}/></Pressable></View>
-            <Text style={s.composerGroup}>{group?.name} · Apenas membros do grupo</Text>
-            <ScrollView keyboardLayout="layout" contentContainerStyle={{padding:16}}>
+      <BottomSheet
+        visible={composerOpen}
+        onClose={() => {if (!publishLock.current) setComposerOpen(false);}}
+        onClosed={clearPublishedDraft}
+        form
+        title="Nova publicação"
+        subtitle={`${group?.name ?? 'Grupo'} · Apenas membros do grupo`}
+        closeLabel="Fechar editor de publicação"
+        backdropLabel="Fechar editor de publicação"
+      >
 <View
             style={s.composer}
           >
@@ -589,10 +594,7 @@ export default function SocialFeedScreen({ groupId: id }: { groupId?: string }) 
               </Pressable>
             </View>
           </View>
-            </ScrollView>
-          </SafeAreaView>
-        </View>
-      </Modal>
+      </BottomSheet>
       <CommentsModal
         key={commentsPost?.id ?? "closed"}
         visiblePost={commentsPost}
@@ -997,10 +999,6 @@ const styles = (c: AppPalette) =>
     dockWrite: { flex: 1, minHeight: 48, backgroundColor: c.primaryStrong, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12 },
     dockWriteText: { color: c.white, fontWeight: '800', fontSize: 14 },
     dockPhoto: { minHeight: 48, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1, borderColor: c.border, flexDirection: 'row', alignItems: 'center', gap: 7 },
-    composerOverlay: { flex: 1, backgroundColor: Scrim, justifyContent: 'flex-end' },
-    composerSheet: { maxHeight: '90%', width: '100%', maxWidth: 720, alignSelf: 'center', backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
-    composerHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, paddingBottom: 4 },
-    composerGroup: { color: c.textMuted, fontSize: 12, paddingHorizontal: 16 },
     iconButton: {
       width: 44,
       height: 44,

@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { SheetModal } from '@/components/bottom-sheet';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FormInput } from '@/components/form-input';
 import MaterialCommunityIcons from '@/components/icon';
 import { WeekdayPicker, formatWeekdays } from '@/components/weekday-picker';
-import { Radius, Scrim, type AppPalette } from '@/constants/theme';
+import { Radius, type AppPalette } from '@/constants/theme';
 import { useAppTheme } from '@/theme/theme-provider';
 import { useBodyReminders } from './body-reminders-provider';
 import { formatTimeInput } from '@/utils/input-format';
@@ -49,10 +50,7 @@ function ReminderSheet({ kind, onClose }: { kind: BodyReminderKind; onClose(): v
     if (await save(kind, true, time, { weekdays })) onClose();
   };
   const message = localError || error;
-  return <Modal transparent visible animationType="slide" onRequestClose={() => { if (!busy) onClose(); }}>
-    <View style={s.overlay}>
-      {/* Backdrop is a sibling, not a parent, so sheet controls are never nested buttons. */}
-      <Pressable accessibilityRole="button" accessibilityLabel="Fechar lembrete" disabled={busy} style={StyleSheet.absoluteFill} onPress={onClose}/>
+  return <SheetModal onClose={() => { if (!busy) onClose(); }} backdropDisabled={busy} backdropLabel="Fechar lembrete">
       <SafeAreaView edges={['bottom']} style={s.sheet}>
         <View style={s.handle}/>
         <View style={s.sheetHeader}>
@@ -67,8 +65,7 @@ function ReminderSheet({ kind, onClose }: { kind: BodyReminderKind; onClose(): v
         {message ? <Text accessibilityRole="alert" style={{ color: c.danger }}>{message}</Text> : null}
         <Pressable accessibilityRole="button" aria-busy={busy} disabled={busy} onPress={() => void submit()} style={[s.primary, busy && { opacity: .6 }]}>{busy ? <ActivityIndicator color={c.onPrimary}/> : <Text style={s.primaryText}>{prefs[kind].enabled ? 'Salvar lembrete' : 'Ativar lembrete'}</Text>}</Pressable>
       </SafeAreaView>
-    </View>
-  </Modal>;
+  </SheetModal>;
 }
 
 const styles = (c: AppPalette) => StyleSheet.create({
@@ -81,7 +78,6 @@ const styles = (c: AppPalette) => StyleSheet.create({
   rowTitle: { color: c.text, fontWeight: '700', fontSize: 15 },
   edit: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 6 },
   link: { color: c.link, fontWeight: '800' },
-  overlay: { flex: 1, backgroundColor: Scrim, justifyContent: 'flex-end' },
   sheet: { width: '100%', maxWidth: 680, alignSelf: 'center', backgroundColor: c.surface, borderTopLeftRadius: 27, borderTopRightRadius: 27, padding: 20, gap: 12 },
   handle: { width: 42, height: 4, borderRadius: 3, backgroundColor: c.border, alignSelf: 'center' },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: 11 },

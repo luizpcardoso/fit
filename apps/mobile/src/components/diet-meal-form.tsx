@@ -10,10 +10,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Modal,
-  Pressable,
   Text,
   View,
 } from "react-native";
+import { Pressable } from '@/components/pressable';
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Crypto from "expo-crypto";
 import {
@@ -93,12 +93,16 @@ export function DietMealForm({
       setLoading(false);
     }
   };
+  // Loads once per form. `choose` changes identity when the saved category times change; reacting to
+  // that would reload the diets and throw away the meal, name and quantities already picked.
+  const initial = useRef({ choose, selection });
+  useEffect(() => { initial.current.choose = choose; }, [choose]);
   useEffect(() => {
     let active = true;
     void api
       .listDiets()
       .then((rows) => {
-        if (active) {const available=rows.filter(row=>row.status==='active');setDiets(available);choose(available,selection||null);}
+        if (active) {const available=rows.filter(row=>row.status==='active');setDiets(available);initial.current.choose(available,initial.current.selection||null);}
       })
       .catch(() => {
         if (active) setError("Não foi possível carregar suas dietas. Confira sua conexão e tente novamente.");
@@ -109,7 +113,7 @@ export function DietMealForm({
     return () => {
       active = false;
     };
-  }, [api,choose,selection]);
+  }, [api]);
   const diet = diets.find((row) => row.id === chosen?.assignmentId),
     meal = chosen ? diet?.meals[chosen.mealIndex] : undefined,
     option = chosen ? meal?.options[chosen.optionIndex] : undefined;
@@ -154,7 +158,7 @@ export function DietMealForm({
     try {
       await onSave(parsed.data);
     } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : "Não foi possível registrar a refeição. Confira a conexão e tente novamente.");
+      setError(e instanceof Error && !(e instanceof TypeError) && e.message ? e.message : "Não foi possível registrar a refeição neste aparelho. Tente novamente.");
     } finally {
       lock.current = false;
       setBusy(false);

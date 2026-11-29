@@ -69,7 +69,7 @@ export default function GroupJoin() {
 
 const styles = (c: AppPalette) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.background }, flex: { flex: 1, minWidth: 0 },
-  content: { padding: 20, gap: 14, maxWidth: 600, width: '100%', alignSelf: 'center' },
+  content: { padding: 20, gap: 14, maxWidth: 720, width: '100%', alignSelf: 'center' },
   title: { ...Type.headline, fontWeight: '800', color: c.text }, muted: { ...Type.label, color: c.textMuted },
   input: { minHeight: 56, borderWidth: 1, borderColor: c.fieldBorder, borderRadius: Radius.lg, paddingHorizontal: 16, backgroundColor: c.surface, color: c.text, ...Type.title, fontWeight: '800', letterSpacing: 3, textAlign: 'center' },
   error: { ...Type.label, color: c.danger, backgroundColor: c.dangerSoft, padding: 12, borderRadius: Radius.md },

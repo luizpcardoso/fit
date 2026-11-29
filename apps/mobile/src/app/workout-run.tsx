@@ -10,7 +10,7 @@ import { useAuth } from '@/auth/auth-context';
 import { useWorkoutRun } from '@/components/workout-run-provider';
 import { WorkoutStart } from '@/components/workout-start';
 import { ExerciseThumbnail } from '@/components/exercise-thumbnail';
-import { formatWorkoutTime } from '@/components/workout-timers';
+import { formatWorkoutDuration, formatWorkoutTime } from '@/components/workout-timers';
 import { WorkoutNotificationPreference } from '@/components/workout-notification-preference';
 import { useAppTheme } from '@/theme/theme-provider';
 import { Type, Radius, type AppPalette } from '@/constants/theme';
@@ -51,6 +51,8 @@ export default function WorkoutRunScreen() {
   const { colors: c } = useAppTheme(), s = styles(c), session = useWorkoutRun(), { api } = useAuth();
   const params = useLocalSearchParams<{ planId?: string; divisionId?: string; suggestedDivisionId?: string }>();
   const [panel, setPanel] = useState<Panel>(null), [busy, setBusy] = useState(false), [error, setError] = useState(''), [finishedHere, setFinishedHere] = useState<string | null>(null), [sharing, setSharing] = useState(false);
+  // After “Iniciar outro treino” the plan's chosen division no longer applies: the next start is a choice.
+  const [chooseAgain, setChooseAgain] = useState(false);
   const [completionUndo, setCompletionUndo] = useState<ExerciseCompletionUndo | null>(null);
   // The sheet keeps showing its last content while it slides out.
   const [lastPanel, setLastPanel] = useState<Panel>(null);
@@ -189,7 +191,7 @@ export default function WorkoutRunScreen() {
     return () => { void deactivateKeepAwake('workout-run').catch(() => {}); };
   }, [open, running]);
 
-  if (!open && !result && !session.conflict) return <WorkoutStart {...params}/>;
+  if (!open && !result && !session.conflict) return <WorkoutStart {...params} divisionId={chooseAgain ? undefined : params.divisionId}/>;
   const nextSet = exercise && item ? Array.from({ length: exercise.sets }, (_, index) => index).find(index => !item.completedSets.includes(index)) : undefined;
   const last = run ? (p?.currentIndex ?? 0) >= run.exercises.length - 1 : false;
   const upcoming = run && p ? run.exercises[p.currentIndex + 1] : undefined;
@@ -203,7 +205,7 @@ export default function WorkoutRunScreen() {
       <Pressable accessibilityRole="button" accessibilityLabel="Finalizar treino agora" aria-disabled={disabled || !performed} disabled={disabled || !performed} onPress={() => { void finish(); }} style={[s.headerAction, !performed && s.disabled]}><Text style={s.link}>Finalizar</Text></Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Opções do treino" onPress={() => setPanel('options')} style={s.iconButton}><MaterialCommunityIcons name="dots-horizontal" size={24} color={c.link}/></Pressable>
     </> : null}/>
-    {run && p && open ? <SessionBar progress={p} label={`Treino ${run.divisionLabel}`} detail={run.divisionName} done={done} total={run.exercises.length} c={c}/> : null}
+    {run && p && open ? <SessionBar progress={p} label={`Treino ${run.divisionLabel}`} detail={run.divisionName} done={doneSets} total={totalSets} c={c}/> : null}
     <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
       {session.conflict ? <View style={s.card}><Text style={s.heading}>Sessão atualizada em outro aparelho</Text><Text style={s.muted}>Seu progresso local está preservado. Revise a sessão da conta para continuar.</Text><Pressable accessibilityRole="button" disabled={busy} onPress={() => { void act(async () => { if (await confirmAction({ title: 'Usar sessão da conta?', message: 'O progresso local será substituído pela versão mais recente da conta.', confirmLabel: 'Usar sessão da conta', cancelLabel: 'Manter progresso local' })) { await session.useRemote(); setCompletionUndo(null); } }); }} style={s.button}><Text style={s.link}>Usar sessão da conta</Text></Pressable></View> : null}
       {problem ? <Pressable accessibilityRole="alert" onPress={() => setPanel('options')} style={s.problem}><MaterialCommunityIcons name="cloud-alert-outline" size={20} color={c.danger}/><Text style={[s.caption, s.flex, { color: c.danger }]}>{problem} Seu treino continua salvo neste celular.</Text></Pressable> : null}
@@ -247,7 +249,7 @@ export default function WorkoutRunScreen() {
         </Animated.View>
         {upcoming ? <Text style={s.upcoming}>A seguir: <Text style={s.upcomingName}>{upcoming.name}</Text> · {upcoming.sets} × {repsLabel(upcoming.reps)}{upcoming.load != null ? ` · ${formatMeasure(upcoming.load, 'kg', 2)}` : ''}</Text> : <Text style={s.upcoming}>Este é o último exercício do treino.</Text>}
       </> : null}
-      {run && p && result ? <WorkoutResult run={run} progress={p} dirty={session.dirty} busy={busy} previousVolume={finishedHere === run.id ? previousVolume : 0} reduceMotion={reduceMotion} onShare={() => setSharing(true)} onDone={() => { if (session.dirty) { router.dismissTo('/'); return; } setFinishedHere(null); void act(async () => { await session.dismiss(); router.dismissTo('/'); }); }} onAnother={() => { setFinishedHere(null); void act(session.dismiss); }} onHistory={() => router.dismissTo({ pathname: '/workouts', params: { section: 'training' } })}/> : null}
+      {run && p && result ? <WorkoutResult run={run} progress={p} dirty={session.dirty} busy={busy} previousVolume={finishedHere === run.id ? previousVolume : 0} reduceMotion={reduceMotion} onShare={() => setSharing(true)} onDone={() => { if (session.dirty) { router.dismissTo('/'); return; } setFinishedHere(null); void act(async () => { await session.dismiss(); router.dismissTo('/'); }); }} onAnother={() => { setFinishedHere(null); /* The workout chosen on the plan screen was this one; the next is a choice again, not an automatic start. */ setChooseAgain(true); if (params.divisionId) router.setParams({ divisionId: undefined }); void act(session.dismiss); }} onHistory={() => router.dismissTo({ pathname: '/workouts', params: { section: 'training' } })}/> : null}
       {run ? <ShareActivityModal activity={sharing && historySessionId ? { eventType: 'workout_completed', sourceType: 'workout_session', sourceId: historySessionId } : null} onClose={() => setSharing(false)}/> : null}
     </ScrollView>
     {open && p && run && exercise && item ? <View style={s.footer}>
@@ -306,8 +308,9 @@ function SessionBar({ progress, label, detail, done, total, c }: { progress: Wor
       <Text accessibilityLabel={`Tempo total do treino ${elapsed}${paused ? ', pausado' : ''}`} style={[s.sessionTime, paused && { color: c.warning }]}>{elapsed}</Text>
     </View>
     <View style={s.sessionRow}>
-      <View style={[s.track, s.flex]}><View style={[s.fill, { width: `${done / Math.max(1, total) * 100}%` }]}/></View>
-      <Text style={s.caption}>{done} de {total} exercícios</Text>
+      {/* Counted by set, so the bar moves with every tap instead of once per exercise. */}
+      <View accessibilityRole="progressbar" accessibilityLabel="Séries concluídas" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} style={[s.track, s.flex]}><View style={[s.fill, { width: `${done / Math.max(1, total) * 100}%` }]}/></View>
+      <Text style={s.caption}>{done}/{total} {total === 1 ? 'série' : 'séries'}</Text>
     </View>
   </View>;
 }
@@ -361,7 +364,7 @@ function WorkoutResult({ run, progress: p, dirty, busy, previousVolume, reduceMo
   const doneSets = p.exercises.reduce((sum, e) => sum + e.completedSets.length, 0), volume = workoutRunVolume(p);
   const discarded = p.status === 'discarded', full = complete.length === run.exercises.length;
   const difference = volume > 0 && previousVolume > 0 ? Math.round(volume - previousVolume) : null;
-  const stat = (value: string, label: string) => <View style={s.stat}><Text style={s.statValue}>{value}</Text><Text style={s.caption}>{label}</Text></View>;
+  const stat = (value: string, label: string) => <View style={s.stat}><Text numberOfLines={1} adjustsFontSizeToFit style={s.statValue}>{value}</Text><Text style={s.caption}>{label}</Text></View>;
   const group = (title: string, items: WorkoutExercise[], icon: 'check-circle' | 'circle-half-full' | 'circle-outline') => items.length ? <View style={s.resultGroup}><Text style={s.columnLabel}>{title}</Text>{items.map(e => <View key={e.id} style={s.resultRow}><MaterialCommunityIcons name={icon} size={18} color={icon === 'circle-outline' ? c.textMuted : c.success}/><Text style={[s.body, s.flex]}>{e.name}</Text><Text style={s.caption}>{state(e).completedSets.length}/{e.sets}</Text></View>)}</View> : null;
   return <Animated.View style={[s.resultCard, { opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }]}>
     <View style={s.resultHero}>
@@ -369,7 +372,7 @@ function WorkoutResult({ run, progress: p, dirty, busy, previousVolume, reduceMo
       <Text accessibilityRole="header" style={s.resultTitle}>{discarded ? 'Treino descartado' : full ? 'Treino completo!' : 'Treino finalizado'}</Text>
       <Text style={[s.muted, s.centered]}>Treino {run.divisionLabel} · {run.divisionName}</Text>
     </View>
-    {!discarded ? <View style={s.stats}>{stat(formatWorkoutTime(workoutRunElapsed(p, p.finishedAt ?? p.startedAt)), 'duração')}{stat(`${doneSets}`, doneSets === 1 ? 'série' : 'séries')}{stat(`${complete.length}/${run.exercises.length}`, 'exercícios completos')}{volume > 0 ? stat(formatMeasure(volume, 'kg', 0), 'volume') : null}</View> : <Text style={[s.muted, s.centered]}>Este treino não conta para sua meta.</Text>}
+    {!discarded ? <View style={s.stats}>{stat(formatWorkoutDuration(workoutRunElapsed(p, p.finishedAt ?? p.startedAt)), 'duração')}{stat(`${doneSets}`, doneSets === 1 ? 'série' : 'séries')}{stat(`${complete.length}/${run.exercises.length}`, 'exercícios completos')}{volume > 0 ? stat(formatMeasure(volume, 'kg', 0), 'volume') : null}</View> : <Text style={[s.muted, s.centered]}>Este treino não conta para sua meta.</Text>}
     {!discarded && difference !== null ? <View style={s.goalBox}><MaterialCommunityIcons name={difference > 0 ? 'trending-up' : difference < 0 ? 'trending-down' : 'trending-neutral'} size={20} color={c.link}/><Text style={[s.body, s.flex]}>{difference === 0 ? 'Mesmo volume do último treino.' : <><Text style={s.heading}>{formatMeasure(Math.abs(difference), 'kg', 0)}</Text> {difference > 0 ? 'a mais' : 'a menos'} que no último treino.</>}</Text></View> : null}
     {!discarded && goal?.configured ? <View style={s.goalBox}><MaterialCommunityIcons name="calendar-check-outline" size={20} color={c.link}/><Text style={[s.body, s.flex]}>Meta da semana: <Text style={s.heading}>{goal.completed} de {goal.weeklyTarget}</Text>{goal.remaining ? ` · faltam ${goal.remaining}` : ' · concluída'}</Text></View> : null}
     {!discarded && company.length ? <View style={s.goalBox}><MaterialCommunityIcons name="account-group-outline" size={20} color={c.link}/><Text style={[s.body, s.flex]}><Text style={s.heading}>{peopleSummary(company)}</Text> também {company.length === 1 ? 'treinou' : 'treinaram'} hoje nos seus grupos.</Text></View> : null}
@@ -390,7 +393,7 @@ function SheetAction({ icon, label, detail, onPress, disabled, destructive, c }:
 }
 
 const styles = (c: AppPalette) => StyleSheet.create({
-  safe: { flex: 1, backgroundColor: c.background }, content: { padding: 16, gap: 12, maxWidth: 680, width: '100%', alignSelf: 'center', paddingBottom: 24 }, flex: { flex: 1, minWidth: 0 },
+  safe: { flex: 1, backgroundColor: c.background }, content: { padding: 16, gap: 12, maxWidth: 720, width: '100%', alignSelf: 'center', paddingBottom: 24 }, flex: { flex: 1, minWidth: 0 },
   title: { ...Type.title, fontWeight: '800', color: c.text }, heading: { ...Type.body, fontWeight: '800', color: c.text }, body: { ...Type.body, color: c.text }, muted: { ...Type.body, color: c.textMuted }, caption: { ...Type.caption, color: c.textMuted },
   columnLabel: { ...Type.caption, letterSpacing: .6, fontWeight: '800', color: c.textMuted }, link: { ...Type.body, fontWeight: '800', color: c.link, textAlign: 'center' },
   button: { minHeight: 48, borderRadius: Radius.md, padding: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surfaceSoft }, textButton: { minHeight: 44, paddingHorizontal: 8, justifyContent: 'center' },

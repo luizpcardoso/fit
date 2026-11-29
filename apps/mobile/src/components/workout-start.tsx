@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '@/components/pressable';
 import { BottomSheet } from './bottom-sheet';
@@ -53,7 +53,16 @@ export function WorkoutStart({ planId, divisionId, suggestedDivisionId }: { plan
       }
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível iniciar. Tente novamente.'); } finally { setBusy(false); }
   };
-  if (!session.ready || (session.plansLoading && !choices.length)) return <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}><FixedScreenHeader showHome/><SkeletonGroup label="Preparando seus treinos" style={s.content}><Skeleton width="75%" height={28}/><Skeleton width="100%" height={14}/><SkeletonCard lines={4} action/></SkeletonGroup></SafeAreaView>;
+  // A workout chosen on the plan screen (divisionId) starts straight away; this screen only
+  // confirms when nothing was chosen, or comes back with the error if starting fails.
+  const direct = !!divisionId && selected?.division.id === divisionId && !session.conflict;
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!direct || !session.ready || autoStarted.current) return;
+    autoStarted.current = true;
+    void start();
+  });
+  if (!session.ready || (session.plansLoading && !choices.length) || (direct && !error)) return <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}><FixedScreenHeader showHome/><SkeletonGroup label="Preparando seus treinos" style={s.content}><Skeleton width="75%" height={28}/><Skeleton width="100%" height={14}/><SkeletonCard lines={4} action/></SkeletonGroup></SafeAreaView>;
   return <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}><FixedScreenHeader showHome/><ScrollView contentContainerStyle={s.content}>
     <Text accessibilityRole="header" style={[s.title, { color: c.text }]}>Qual treino vamos fazer?</Text>
     <Text style={[s.body, { color: c.textMuted }]}>{planned ? `Planejado para hoje: Treino ${planned.division.label} · ${planned.division.name}. Você pode escolher outro.` : 'Confirme o treino antes de começar. Você pode escolher qualquer treino disponível.'}</Text>
@@ -67,7 +76,7 @@ export function WorkoutStart({ planId, divisionId, suggestedDivisionId }: { plan
       </View>
       {suggesting || history.length ? null : <View style={[s.notice, { backgroundColor: c.primarySoft }]}><MaterialCommunityIcons name="timer-outline" size={25} color={c.link}/><View style={s.flex}><Text style={[s.heading, { color: c.text }]}>O cronômetro começa ao iniciar</Text><Text style={[s.body, { color: c.textMuted }]}>Toque em cada série ao terminá-la. Sair da tela não perde o treino.</Text></View></View>}
 
-    </> : <View style={[s.card, { backgroundColor: c.surface, borderColor: c.border }]}><Text style={[s.heading, { color: c.text }]}>Você ainda não tem treinos disponíveis</Text><Text style={[s.body, { color: c.textMuted }]}>Crie uma ficha para organizar seus exercícios. Fichas carregadas neste aparelho também ficam disponíveis sem conexão.</Text><Pressable accessibilityRole="button" onPress={() => router.dismissTo({ pathname: '/workouts', params: { section: 'plans' } })} style={s.change}><Text style={[s.actionText, { color: c.link }]}>Ver minhas fichas</Text></Pressable></View>}
+    </> : <View style={[s.card, { backgroundColor: c.surface, borderColor: c.border }]}><Text style={[s.heading, { color: c.text }]}>Você ainda não tem treinos disponíveis</Text><Text style={[s.body, { color: c.textMuted }]}>Crie uma ficha para organizar seus exercícios. Fichas carregadas neste aparelho também ficam disponíveis sem conexão.</Text><Pressable accessibilityRole="button" onPress={() => router.push('/workout-create')} style={s.change}><MaterialCommunityIcons name="plus" size={22} color={c.link}/><Text style={[s.actionText, { color: c.link }]}>Criar ficha</Text></Pressable></View>}
     </ScrollView>
     {selected ? <View style={[s.startFooter, { backgroundColor: c.surface, borderColor: c.border }]}>
       {error ? <View style={s.feedback}><Text accessibilityLiveRegion="polite" style={[s.body, { color: c.danger }]}>{error}</Text></View> : null}

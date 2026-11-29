@@ -37,8 +37,9 @@ export function ScreenHeader({ backLabel = 'Voltar', onBack, showHome = true, ri
 /** ScreenHeader pinned above a scrolling screen, so back and Início stay reachable on long content. */
 export function FixedScreenHeader(props: Parameters<typeof ScreenHeader>[0]) {
   const { colors: c } = useAppTheme();
-  return <View style={{ backgroundColor: c.background, borderBottomWidth: 1, borderBottomColor: c.border, paddingHorizontal: 16, paddingVertical: 4 }}>
-    <View style={{ maxWidth: 680, width: '100%', alignSelf: 'center' }}><ScreenHeader {...props} /></View>
+  // Same side margin (20) and column width (720) as screen content, so the back button lines up with the title below.
+  return <View style={{ backgroundColor: c.background, borderBottomWidth: 1, borderBottomColor: c.border, paddingHorizontal: 20, paddingVertical: 4 }}>
+    <View style={{ maxWidth: 720, width: '100%', alignSelf: 'center' }}><ScreenHeader {...props} /></View>
   </View>;
 }
 

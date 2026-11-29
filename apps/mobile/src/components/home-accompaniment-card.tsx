@@ -11,7 +11,7 @@ const artwork = {
   balance: require('../../assets/images/scenes/home-balance.webp'),
 };
 
-/** One surface and header for the three daily panels. Art never affects measurement or contrast. */
+/** One surface and header for the three daily panels. Art never affects measurement or contrast; it sits in the bottom corner, away from the copy. */
 export function HomeAccompanimentCard({ topic, title, icon, action, children, testID }: {
   topic: keyof typeof artwork;
   title: string;
@@ -22,7 +22,7 @@ export function HomeAccompanimentCard({ topic, title, icon, action, children, te
 }) {
   const { colors: c } = useAppTheme();
   return <View testID={testID} style={{ flexGrow: 1, minHeight: 300, padding: 18, gap: 12, borderRadius: Radius.xxl, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, overflow: 'hidden' }}>
-    <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={{ position: 'absolute', top: 52, right: -24, width: 184, height: 184, opacity: .09 }}>
+    <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={{ position: 'absolute', bottom: -28, right: -28, width: 150, height: 150, opacity: .06 }}>
       <Image source={artwork[topic]} tintColor={c.link} contentFit="contain" transition={0} accessible={false} style={{ width: '100%', height: '100%' }}/>
     </View>
     <View style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}>

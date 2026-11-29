@@ -31,6 +31,7 @@ test('não inventa peso, sexo ou estimativas para idades fora da faixa do estudo
   const missing = dailyEnergy(date, {birthDate:null, estimationSex:'other', heightCm:null, weightKg:null},0,[],null);
   assert.equal(missing.totalCalories,null);
   assert.deepEqual(missing.missing,['birthDate','estimationSex','heightCm','weightKg']);
+  assert.deepEqual(dailyEnergy(date,{...profile,weightKg:0.75},0,[],null).missing,['weightKg']);
   for (const birthDate of ['2010-10-28','1940-10-28']) {
     assert.deepEqual(dailyEnergy(date,{...profile,birthDate},0,[],null).missing,['supportedAge']);
   }

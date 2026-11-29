@@ -28,7 +28,7 @@ test('dieta: Home registra prescrição e Minha dieta apresenta o dia em linhas 
     await page.addInitScript(account => {localStorage.setItem('fit.auth.tokens',JSON.stringify(account));if (!localStorage.getItem('fit.appearance.theme')) localStorage.setItem('fit.appearance.theme','dark');},accounts[0]);
     const errors: string[] = [];page.on('pageerror',e => errors.push(e.message));
     await page.goto('/');
-    await page.getByRole('button',{name:'Adicionar refeição',exact:true}).click();
+    await page.getByRole('tab', { name: 'Alimentação', exact: true }).click(); await page.getByRole('button',{name:'Adicionar refeição',exact:true}).click();
     await expect(page.getByText('Buscando dieta vinculada…')).toHaveCount(0);
     await expect(page.getByRole('radio',{name:'Usar minha dieta',exact:true})).toBeVisible();
     await page.getByRole('radio',{name:'Usar minha dieta',exact:true}).click();
@@ -45,7 +45,7 @@ test('dieta: Home registra prescrição e Minha dieta apresenta o dia em linhas 
     await page.route('**/nutrition/foods', route => route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({code:'INTERNAL_ERROR',message:'Catálogo temporariamente indisponível'})}));
     await page.evaluate(owner => { for(const key of Object.keys(localStorage)) if(key.startsWith(`fit.nutrition.${owner}`)) localStorage.removeItem(key); }, users[0]);
     await page.reload();
-    await page.getByRole('button',{name:'Adicionar refeição',exact:true}).click();
+    await page.getByRole('tab', { name: 'Alimentação', exact: true }).click(); await page.getByRole('button',{name:'Adicionar refeição',exact:true}).click();
     await page.getByRole('radio',{name:'Usar minha dieta',exact:true}).click();
     await page.getByRole('button',{name:'Abrir Almoço às 11:00',exact:true}).click();
     await expect(page.getByLabel('Nome da refeição',{exact:true})).toHaveValue('Almoço');
@@ -56,7 +56,7 @@ test('dieta: Home registra prescrição e Minha dieta apresenta o dia em linhas 
     await expect(page.getByLabel('Horário exato (HH:MM)', { exact: true })).toHaveValue('11:30');
     await page.getByLabel('Quantidade consumida de Batata do plano').fill('150');
     await page.getByRole('button',{name:'Registrar consumo da dieta',exact:true}).click();
-    await expect(page.getByText('Refeição salva neste aparelho.',{exact:true})).toBeVisible();
+    await expect(page.getByText('Refeição registrada.',{exact:true})).toBeVisible();
     await page.getByRole('button',{name:'Sincronizar refeições agora',exact:true}).click();
     await expect(page.getByTestId('meal-sync-status')).toHaveCount(0);
     const date = new Date().toLocaleDateString('sv-SE',{timeZone:'America/Bahia'});
@@ -66,6 +66,8 @@ test('dieta: Home registra prescrição e Minha dieta apresenta o dia em linhas 
     expect(summary.meals[0].items[0].foodName).toBe('Batata do plano');
     await page.goto('/diet');
     await expect(page.getByRole('button',{name:'Abrir Ceia às 17:00',exact:true})).toBeInViewport();
+    // The consumption recorded above counts as one prescribed meal done today.
+    await expect(page.getByText(/^Hoje: 1 de \d+ refeições registradas$/)).toBeVisible();
     await expect(page.getByText('Arroz do plano',{exact:true})).toHaveCount(0);
     await page.screenshot({path:'artifacts/ux-review/diet-overview-dark-390.png',animations:'disabled'});
     await page.evaluate(() => localStorage.setItem('fit.appearance.theme','light'));

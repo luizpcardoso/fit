@@ -13,12 +13,12 @@ function checkEnvironment() {
   test.setTimeout(240000);
 }
 async function meal(page: Page, name: string, calories: string) {
-  await page.getByRole('button', { name: 'Adicionar refeição', exact: true }).click();
+  await page.getByRole('tab', { name: 'Alimentação', exact: true }).click(); await page.getByRole('button', { name: 'Adicionar refeição', exact: true }).click();
   await page.getByRole('radio', { name: 'Almoço', exact: true }).click();
   await page.getByLabel('Nome da refeição', { exact: true }).fill(name);
   await page.getByLabel('Calorias (kcal)', { exact: true }).fill(calories);
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
-  await expect(page.getByTestId('home-scroll').getByText('Refeição salva neste aparelho.', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('home-scroll').getByText('Refeição registrada.', { exact: true })).toBeVisible();
 }
 
 for (const theme of ['light', 'dark']) test(`refeições locais, recuperação offline e lote idempotente: ${theme}`, async ({ page, request }) => {
@@ -39,15 +39,15 @@ for (const theme of ['light', 'dark']) test(`refeições locais, recuperação o
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto('/');
   // Warm the private references once; all input changes below remain local.
-  await page.getByRole('button', { name: 'Adicionar refeição', exact: true }).click();
+  await page.getByRole('tab', { name: 'Alimentação', exact: true }).click(); await page.getByRole('button', { name: 'Adicionar refeição', exact: true }).click();
   await expect(page.getByText('Buscando dieta vinculada…', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Fechar', exact: true }).click();
   offline = true;
   await meal(page, 'Marmita offline', '500'); await meal(page, 'Fruta offline', '80');
   expect(uploads).toHaveLength(0); expect(await stored()).toHaveLength(0);
-  await expect(page.getByTestId('meal-sync-status')).toContainText('2 registros salvos neste aparelho');
+  await expect(page.getByTestId('meal-sync-status')).toContainText('2 registros aguardando envio');
   await page.reload();
-  await expect(page.getByTestId('meal-sync-status')).toContainText('2 registros salvos neste aparelho');
+  await expect(page.getByTestId('meal-sync-status')).toContainText('2 registros aguardando envio');
   expect(await stored()).toHaveLength(0);
   await page.setViewportSize({ width: 320, height: 740 });
   await page.getByTestId('meal-sync-status').scrollIntoViewIfNeeded();
@@ -61,9 +61,10 @@ for (const theme of ['light', 'dark']) test(`refeições locais, recuperação o
   expect(await stored()).toHaveLength(2);
   const successful = uploads.slice(-2) as { entries: { id: string }[] }[];
   expect(successful[0].entries).toHaveLength(2); expect(successful[1].entries.map(e => e.id)).toEqual(successful[0].entries.map(e => e.id));
+  await page.getByRole('tab', { name: 'Alimentação', exact: true }).click();
   await page.getByRole('button', { name: 'Ver alimentação do dia', exact: true }).click();
-  await expect(page.getByText('12:30 · Marmita offline', { exact: true })).toBeVisible();
-  await expect(page.getByText('12:30 · Fruta offline', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Editar Marmita offline', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Editar Fruta offline', exact: true })).toBeVisible();
   await expect(page.getByText('Salvo neste aparelho · envio pendente', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Ir para o início', exact: true }).click();
   await meal(page, 'Antes de sair', '90');
@@ -71,7 +72,7 @@ for (const theme of ['light', 'dark']) test(`refeições locais, recuperação o
   await page.getByRole('button', { name: 'Sair da conta', exact: true }).click();
   await expect(page.getByText('Há registros só neste aparelho', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Continuar no app', exact: true }).click();
-  await expect(page.getByTestId('meal-sync-status')).toContainText('1 registro salvo neste aparelho');
+  await expect(page.getByTestId('meal-sync-status')).toContainText('1 registro aguardando envio');
   await page.getByRole('button', { name: 'Abrir menu', exact: true }).click();
   await page.getByRole('button', { name: 'Sair da conta', exact: true }).click();
   await page.getByRole('button', { name: 'Sair e apagar dados locais', exact: true }).click();

@@ -115,7 +115,8 @@ function ToastView({ toast, onDone }: { toast: ToastRequest; onDone(): void }) {
     return () => clearTimeout(timer);
   }, [opacity, onDone, toast.tone]);
   const tint = toast.tone === 'error' ? c.danger : toast.tone === 'success' ? c.success : c.link;
-  return <Animated.View pointerEvents="box-none" style={[toastStyles.wrap, { bottom: insets.bottom + 104, opacity }]}>
+  // Top of the screen: at the bottom it covered list actions (e.g. Excluir) right after saving.
+  return <Animated.View pointerEvents="none" style={[toastStyles.wrap, { top: insets.top + 8, opacity, transform: [{ translateY: opacity.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) }] }]}>
     <View accessibilityLiveRegion="polite" accessibilityRole="alert" style={[toastStyles.toast, { backgroundColor: c.surface, borderColor: c.border }]}>
       <MaterialCommunityIcons name={toastIcons[toast.tone]} size={20} color={tint} />
       <Text style={[toastStyles.text, { color: c.text }]}>{toast.message}</Text>

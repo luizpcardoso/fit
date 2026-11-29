@@ -5,6 +5,7 @@ import { useAuth } from '@/auth/auth-context';
 import { affectsNutritionSummary, createMealSync, type MealSyncState, type StoredMeals } from '@/utils/meal-sync-core';
 import { mealStorage } from '@/utils/meal-sync-storage';
 import { registerPendingLocalChanges } from '@/utils/pending-local-changes';
+import { isLocalDataRetained } from '@/utils/local-data-retention';
 
 type Controller = ReturnType<typeof createMealSync>;
 type Value = MealSyncState & { api: Controller['api']; cachedSummary: Controller['cachedSummary']; sync(): Promise<void>; refresh(): Promise<void> };
@@ -31,7 +32,7 @@ export function MealSyncProvider({ children }: PropsWithChildren) {
     });
     return () => {
       sub.remove(); unsubscribe(); unregister(); controller.dispose();
-      if (currentOwner.current !== owner) void controller.clear().catch(() => {});
+      if (currentOwner.current !== owner && !isLocalDataRetained(owner)) void controller.clear().catch(() => {});
     };
   }, [api, controller, owner]);
   const visible = state.owner === owner ? state.value : empty;

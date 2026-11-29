@@ -47,6 +47,7 @@ function Navigation() {
           <Stack.Screen name="workout-detail" />
           <Stack.Screen name="session-edit" />
           <Stack.Screen name="profile-details" />
+          <Stack.Screen name="welcome" options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="food-tracking" />
           <Stack.Screen name="diet" />
           <Stack.Screen name="body-measurements" />

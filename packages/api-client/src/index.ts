@@ -163,6 +163,7 @@ export function createApiClient(options: ClientOptions) {
     listCardioSessions: (date:string) => request<CardioSession[]>(`/cardio-sessions?date=${encodeURIComponent(date)}`),
     getCardioSessionsPage: (query: PageQuery) => request<Page<CardioSession>>(`/cardio-sessions/page?page=${query.page}&pageSize=${query.pageSize}`),
     createCardioSession: (input:CardioSessionInput) => request<CardioSession>('/cardio-sessions', { method:'POST', body:JSON.stringify(input) }),
+    updateCardioSession: (id:string,input:import('@fit/contracts').CardioSessionUpdate) => request<CardioSession>(`/cardio-sessions/${id}`, { method:'PUT', body:JSON.stringify(input) }),
     deleteCardioSession: (id:string) => request<void>(`/cardio-sessions/${id}`, { method:'DELETE' }),
     getPreferences: () => request<UserPreferences>('/me/preferences'),
     updatePreferences: (input: UpdateUserPreferences) => request<UserPreferences>('/me/preferences', { method: 'PATCH', body: JSON.stringify(input) }),

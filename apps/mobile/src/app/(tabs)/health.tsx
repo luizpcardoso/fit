@@ -7,8 +7,13 @@ import { localDate } from '@/utils/dates';
 import MaterialCommunityIcons from '@/components/icon';
 import { SceneBanner } from '@/components/scene';
 import { router, type Href } from 'expo-router';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '@/components/pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+// “Novo” is a launch label, not a permanent one: it disappears on its own after this date.
+const NEW_AREAS_UNTIL = '2026-12-31';
+const newUntil = (until: string) => localDate() <= until ? 'Novo' : undefined;
 
 export default function HealthScreen() {
   const { colors: c } = useAppTheme();
@@ -26,8 +31,6 @@ export default function HealthScreen() {
 
       <TodaySummary />
 
-      <SceneBanner scene="health" eyebrow="Saúde" title="Cuidar de você é um hábito" text="Pequenos registros, uma rotina mais leve." />
-
       <View>
         <Text style={s.areaTitle}>Áreas de saúde</Text>
         <Text style={s.areaSubtitle}>Escolha uma área para ver registros, agenda e opções de acompanhamento</Text>
@@ -37,10 +40,12 @@ export default function HealthScreen() {
         { key: 'body', title: 'Corpo e medidas', description: 'Peso, medidas e evolução corporal', icon: 'human-male-height-variant', scene: 'cardBody', onPress: () => router.push('/body-measurements') },
         { key: 'medication', title: 'Medicamentos', description: 'Cadastros, horários e tomadas', icon: 'pill', scene: 'cardMedication', onPress: () => router.push({ pathname: '/health-routine', params: { kind: 'medication' } }) },
         { key: 'supplement', title: 'Suplementos', description: 'Doses e rotina de suplementação', icon: 'bottle-tonic-outline', scene: 'cardSupplement', onPress: () => router.push({ pathname: '/health-routine', params: { kind: 'supplement' } }) },
-        { key: 'injectable', title: 'Injetáveis', description: 'Agenda, aplicações e meia-vida', icon: 'needle', scene: 'cardInjectable', badge: 'Novo', onPress: () => router.push('/injectables') },
-        { key: 'mind', title: 'Mente', description: 'Check-in emocional, diário e apoio', icon: 'head-heart-outline', scene: 'cardMind', badge: 'Novo', onPress: () => router.push('/mental-wellbeing') },
+        { key: 'injectable', title: 'Injetáveis', description: 'Agenda, aplicações e meia-vida', icon: 'needle', scene: 'cardInjectable', badge: newUntil(NEW_AREAS_UNTIL), onPress: () => router.push('/injectables') },
+        { key: 'mind', title: 'Mente', description: 'Check-in emocional, diário e apoio', icon: 'head-heart-outline', scene: 'cardMind', badge: newUntil(NEW_AREAS_UNTIL), onPress: () => router.push('/mental-wellbeing') },
       ]} />
 
+      {/* Decoration after the areas, so the first screen is spent on things that can be opened. */}
+      <SceneBanner scene="health" eyebrow="Saúde" title="Cuidar de você é um hábito" text="Pequenos registros, uma rotina mais leve." />
     </ScrollView>
   </SafeAreaView>;
 }
@@ -68,7 +73,7 @@ function TodaySummary() {
   const pending = rows.reduce((sum, row) => sum + Math.max(0, row.total - row.done), 0);
   return <View style={s.today}>
     <Text accessibilityRole="header" style={s.todayTitle}>{pending ? `Hoje: ${pending} ${pending === 1 ? 'pendente' : 'pendentes'}` : 'Hoje: tudo registrado'}</Text>
-    {rows.map(row => <Pressable key={row.key} accessibilityRole="button" accessibilityLabel={`${row.label}: ${row.done} de ${row.total} registradas hoje. Abrir ${row.label}`} onPress={() => router.push(row.href)} style={({ pressed }) => [s.todayRow, pressed && s.pressed]}>
+    {rows.map(row => <Pressable key={row.key} accessibilityRole="button" accessibilityLabel={`${row.label}: ${row.done} de ${row.total} registradas hoje. Abrir ${row.label}`} onPress={() => router.push(row.href)} style={s.todayRow}>
       <MaterialCommunityIcons name={row.done >= row.total ? 'check-circle' : 'circle-outline'} size={20} color={row.done >= row.total ? c.link : c.textMuted} />
       <Text style={s.todayLabel}>{row.label}</Text>
       <Text style={s.todayCount}>{row.done} de {row.total}</Text>

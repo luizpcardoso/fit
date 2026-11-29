@@ -1,9 +1,9 @@
 import MaterialCommunityIcons from '@/components/icon';
+import { SheetModal } from '@/components/bottom-sheet';
 import type { GroupDetails } from "@fit/contracts";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,7 +12,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/auth/auth-context";
-import { Radius, Scrim, type AppPalette } from "@/constants/theme";
+import { Radius, type AppPalette } from "@/constants/theme";
 import { useAppTheme } from "@/theme/theme-provider";
 import { showToast } from "@/components/app-dialog";
 import { groupErrorMessage } from "@/utils/groups";
@@ -104,13 +104,11 @@ function ShareActivityContent({ activity, auto, onClose }: { activity: Activity;
     : allSelected ? `Postar em todos os grupos (${groups.length})`
     : selected.length ? `Postar em ${selected.length} ${selected.length === 1 ? "grupo" : "grupos"}` : "Escolha ao menos um grupo";
   return (
-    <Modal
+    <SheetModal
       visible={Boolean(activity) && !(auto && (loading || pointless))}
-      transparent
-      animationType="slide"
-      onRequestClose={close}
+      onClose={close}
+      backdropLabel="Fechar compartilhamento"
     >
-      <View style={s.overlay}>
         <SafeAreaView style={s.sheet} edges={["bottom"]} accessibilityViewIsModal>
           <View style={s.handle} />
           <View style={s.header}>
@@ -220,17 +218,11 @@ function ShareActivityContent({ activity, auto, onClose }: { activity: Activity;
             </Pressable>
           </View>
         </SafeAreaView>
-      </View>
-    </Modal>
+    </SheetModal>
   );
 }
 const styles = (c: AppPalette) =>
   StyleSheet.create({
-    overlay: {
-      flex: 1,
-      backgroundColor: Scrim,
-      justifyContent: "flex-end",
-    },
     sheet: {
       maxHeight: "90%",
       width: "100%", maxWidth: 680, alignSelf: "center",

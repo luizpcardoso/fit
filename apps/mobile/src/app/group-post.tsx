@@ -17,7 +17,7 @@ import type { GroupDetails } from "@fit/contracts";
 import { useAuth } from "@/auth/auth-context";
 import { useAppTheme } from "@/theme/theme-provider";
 import { showToast } from "@/components/app-dialog";
-import { ScreenHeader } from "@/components/screen-header";
+import { FixedScreenHeader } from "@/components/screen-header";
 import { Radius, Type } from "@/constants/theme";
 import { useUnsavedChanges } from "@/utils/unsaved-changes";
 import { groupErrorMessage } from "@/utils/groups";
@@ -115,6 +115,7 @@ export default function GroupPost() {
   };
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}>
+      <FixedScreenHeader backLabel="Comunidade" onBack={back} />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
@@ -126,7 +127,6 @@ export default function GroupPost() {
           alignSelf: "center",
         }}
       >
-        <ScreenHeader backLabel="Comunidade" onBack={back} />
         <Text
           accessibilityRole="header"
           style={{ ...Type.headline, fontWeight: "800", color: c.text }}

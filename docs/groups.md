@@ -117,7 +117,7 @@ A escrita abre um editor separado, com estado de envio e erro recuperável. Fech
 - Denunciar publicação ou comentário abre a folha "Denunciar" com os motivos aceitos pelo contrato (`groupReportReasonSchema`): assédio ou intimidação, conteúdo ofensivo, spam ou propaganda, conteúdo sexual, exposição de privacidade, conteúdo perigoso e outro motivo. O detalhe é opcional e limitado a 500 caracteres. A fila de moderação mostra o motivo traduzido e a data.
 - Papéis aparecem como Proprietário, Administração, Moderação e Membro. A troca de função usa um seletor explícito com a descrição de cada papel e a função atual marcada; promover a Administração pede confirmação.
 - Convite por @usuário explica o mínimo de 3 caracteres e diferencia usuário não encontrado (404), já membro/convite pendente (409), falta de permissão (403) e falta de conexão.
-- Em Social → Meus grupos, convites recebidos têm "Aceitar" e "Recusar" (com confirmação), ambos com indicador de envio e bloqueio de toque duplo; grupos inativos exibem o selo "Inativo"; erros ao criar grupo aparecem dentro do modal.
+- Em Social → Meus grupos, convites recebidos têm "Aceitar" e "Recusar" (com confirmação), ambos com indicador de envio e bloqueio de toque duplo; grupos inativos exibem o selo "Inativo"; erros ao criar grupo aparecem dentro do modal. O aviso de nome curto só aparece depois de digitar. Ao criar, o app pergunta se a pessoa quer convidar agora: “Convidar pessoas” abre Gerenciar grupo já no campo de convite (`section=invite`), com o código logo acima; “Agora não” abre o grupo.
 - Datas de publicações, comentários, notificações e denúncias usam `utils/dates` ("Hoje", "Ontem" ou dia abreviado + hora).
 
 ## Pessoas ocultadas

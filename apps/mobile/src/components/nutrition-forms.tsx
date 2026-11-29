@@ -13,6 +13,10 @@ import {
   dailyExpenditureInputSchema,
   foodInputSchema,
   mealInputSchema,
+  BODY_CIRCUMFERENCE_MAX_CM,
+  BODY_CIRCUMFERENCE_MIN_CM,
+  BODY_WEIGHT_MAX_KG,
+  BODY_WEIGHT_MIN_KG,
   type MealCategory,
   type BodyMeasurement,
   type DailyExpenditure,
@@ -28,11 +32,15 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Modal,
-  Pressable,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { Pressable } from "@/components/pressable";
+import { Segmented } from "@/components/segmented";
+import { FormStickyFooter } from "@/components/form-sticky-footer";
+import { confirmAction } from "@/components/app-dialog";
+import MaterialCommunityIcons from "@/components/icon";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   dateInputToIso,
@@ -51,6 +59,10 @@ import { InformationModal } from "@/components/information-modal";
 import { energyBalanceDetails } from "@/utils/nutrition-summary";
 
 const numeric = (value: string) => Number(value.replace(",", "."));
+/** A failed fetch surfaces as a TypeError with an English runtime message; never show that one. */
+const saveError = (cause: unknown, fallback: string) =>
+  cause instanceof Error && !(cause instanceof TypeError) && cause.message ? cause.message : fallback;
+const confirmDiscard = () => confirmAction({ title: "Sair sem salvar?", message: "O que você preencheu será descartado.", confirmLabel: "Sair sem salvar", cancelLabel: "Continuar aqui", destructive: true });
 const optionalNumeric = (value: string) =>
   value.trim() ? numeric(value) : null;
 
@@ -58,6 +70,7 @@ function FormModal({
   title,
   busy,
   error,
+  dirty = false,
   onClose,
   onSave,
   saveLabel = "Salvar",
@@ -66,6 +79,8 @@ function FormModal({
   title: string;
   busy: boolean;
   error: string;
+  /** With something typed, closing asks before discarding it. */
+  dirty?: boolean;
   onClose(): void;
   onSave(): void;
   saveLabel?: string;
@@ -73,50 +88,56 @@ function FormModal({
 }) {
   const { colors: c } = useAppTheme();
   const s = styles(c);
+  const [footerHeight, setFooterHeight] = useState(0);
+  const close = async () => {
+    if (busy) return;
+    if (!dirty || await confirmDiscard()) onClose();
+  };
   return (
     <Modal
       visible
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={() => {
-        if (!busy) onClose();
-      }}
+      onRequestClose={() => void close()}
     >
       <SafeAreaView style={s.safe}>
         <View style={s.header}>
           <Text accessibilityRole="header" style={s.title}>
             {title}
           </Text>
-          <Pressable accessibilityRole="button" disabled={busy} onPress={onClose} hitSlop={8} style={s.close}>
+          <Pressable accessibilityRole="button" disabled={busy} onPress={() => void close()} hitSlop={8} style={s.close}>
             <Text style={s.link}>Fechar</Text>
           </Pressable>
         </View>
-        <View
-          style={s.flex}
-        >
-          <ScrollView automaticallyAdjustKeyboardInsets={false}
+        <View style={s.flex}>
+          <ScrollView
+            bottomOffset={footerHeight + 16}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={s.content}
           >
             {children}
-            {error ? (
-              <Text accessibilityRole="alert" style={s.error}>
-                {error}
-              </Text>
-            ) : null}
-            <Pressable
-              accessibilityRole="button"
-              disabled={busy}
-              onPress={onSave}
-              style={[s.primary, busy && s.disabled]}
-            >
-              {busy ? (
-                <ActivityIndicator color={c.onPrimary} />
-              ) : (
-                <Text style={s.primaryText}>{saveLabel}</Text>
-              )}
-            </Pressable>
           </ScrollView>
+          <FormStickyFooter onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}>
+            <View style={s.footer}>
+              {error ? (
+                <Text accessibilityRole="alert" style={s.error}>
+                  {error}
+                </Text>
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy}
+                onPress={onSave}
+                style={[s.primary, busy && s.disabled]}
+              >
+                {busy ? (
+                  <ActivityIndicator color={c.onPrimary} />
+                ) : (
+                  <Text style={s.primaryText}>{saveLabel}</Text>
+                )}
+              </Pressable>
+            </View>
+          </FormStickyFooter>
         </View>
       </SafeAreaView>
     </Modal>
@@ -132,6 +153,7 @@ function Field({
   multiline = false,
   maxLength,
   onFocus,
+  error,
 }: {
   label: string;
   value: string;
@@ -142,6 +164,8 @@ function Field({
   multiline?: boolean;
   maxLength?: number;
   onFocus?(): void;
+  /** Marks this field as the one to fix; the form footer keeps the full message. */
+  error?: string;
 }) {
   const { colors: c, scheme } = useAppTheme();
   const s = styles(c);
@@ -161,8 +185,10 @@ function Field({
         }
         multiline={multiline}
         maxLength={maxLength ?? (multiline ? 500 : 120)}
-        style={[s.input, multiline && s.notes]}
+        aria-invalid={!!error}
+        style={[s.input, multiline && s.notes, error ? { borderColor: c.danger } : null]}
       />
+      {error ? <Text style={[s.error, { fontSize: 12 }]}>{error}</Text> : null}
     </View>
   );
 }
@@ -298,6 +324,7 @@ export function FoodForm({
       title={initial ? "Editar alimento" : "Novo alimento"}
       busy={busy}
       error={error}
+      dirty={[name, brand, serving, unit, calories, protein, carbs, fat, fiber, notes].join("|") !== [initial?.name ?? "", initial?.brand ?? "", formatDecimalValue(initial?.servingAmount), initial?.servingUnit ?? "g", formatDecimalValue(initial?.calories), formatDecimalValue(initial?.protein), formatDecimalValue(initial?.carbs), formatDecimalValue(initial?.fat), formatDecimalValue(initial?.fiber), initial?.notes ?? ""].join("|")}
       onClose={onClose}
       onSave={() => void save()}
     >
@@ -429,6 +456,7 @@ export function MealForm({
   const [fiber, setFiber] = useState(formatDecimalValue(initial?.fiber));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [invalid, setInvalid] = useState<"name" | "calories" | null>(null);
   const { colors: c } = useAppTheme();
   const s = styles(c);
   const preview = useMemo(
@@ -448,8 +476,18 @@ export function MealForm({
       ),
     [foods, quantities],
   );
+  // Chosen foods stay on screen; the rest of a long catalog waits for a search.
+  const term = foodSearch.trim().toLocaleLowerCase("pt-BR");
+  const chosenFoods = foods.filter((food) => (optionalNumeric(quantities[food.id] ?? "") ?? 0) > 0);
+  const matchingFoods = foods.filter((food) => !chosenFoods.includes(food) && food.name.toLocaleLowerCase("pt-BR").includes(term));
+  const listedFoods = [...chosenFoods, ...(term ? matchingFoods : matchingFoods.slice(0, 8))];
+  const hiddenFoods = term ? 0 : matchingFoods.length - Math.min(matchingFoods.length, 8);
+  const snapshot = JSON.stringify([name, category, entryMode, quantities, cals, protein, carbs, fat, fiber, when.mode, when.dateInput, when.customTime]);
+  const [opened] = useState(snapshot);
+  const dirty = snapshot !== opened;
   const save = async () => {
     if (saveLock.current) return;
+    setInvalid(null);
     const { date: isoDate, time } = when.resolve();
     if (!isoDate) {
       setError("Informe uma data válida no formato DD/MM/AAAA.");
@@ -457,6 +495,7 @@ export function MealForm({
     }
     if (name.trim().length < 2) {
       setError("Informe o nome da refeição.");
+      setInvalid("name");
       return;
     }
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
@@ -465,6 +504,7 @@ export function MealForm({
     }
     if (entryMode === "quick" && !cals.trim()) {
       setError("Informe as calorias da refeição.");
+      setInvalid("calories");
       return;
     }
     const withMacros = entryMode === "quick" && showMacros;
@@ -514,7 +554,7 @@ export function MealForm({
     try {
       await onSave(parsed.data);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Não foi possível salvar a refeição neste aparelho.");
+      setError(saveError(cause, initial ? "Não foi possível salvar a alteração. Confira a conexão e tente novamente." : "Não foi possível salvar a refeição neste aparelho."));
     } finally {
       saveLock.current = false;
       setBusy(false);
@@ -533,69 +573,82 @@ export function MealForm({
       title={initial ? "Editar refeição" : "Registrar refeição"}
       busy={busy}
       error={error}
+      dirty={dirty}
       onClose={onClose}
       onSave={() => void save()}
     >
-      <View accessibilityRole="radiogroup" accessibilityLabel="Como registrar" style={{ gap: 8 }}>
-        <OptionCard value="quick" current={entryMode} label="Adição rápida" description="Informe o nome, as calorias e, se quiser, os macronutrientes." onPress={() => setEntryMode("quick")} />
-        <OptionCard value="items" current={entryMode} label="Escolher alimentos" description="Selecione os alimentos e informe as porções. Calculamos os nutrientes." onPress={() => setEntryMode("items")} />
-        {!initial && onDietSave ? <OptionCard value="diet" current={entryMode} label="Usar minha dieta" description="Registre uma refeição do plano enviado pelo seu profissional." onPress={() => setDietOpen(true)} /> : null}
-      </View>
-      <Text style={s.helper}>
-        {entryMode === "quick"
-          ? "Nome e calorias bastam. Os macronutrientes são opcionais."
-          : "Informe quanto comeu de alimentos já cadastrados; os nutrientes são calculados."}
-      </Text>
-      {dietState?.loading ? <Text style={s.helper}>Buscando dieta vinculada…</Text> : dietState?.error ? <Pressable accessibilityRole="button" onPress={dietState.retry} style={{minHeight:44,justifyContent:'center'}}><Text style={s.error}>Não foi possível consultar sua dieta. Tentar novamente</Text></Pressable> : null}
+      <Segmented
+        label="Como registrar"
+        value={entryMode}
+        onChange={(value: "quick" | "items" | "diet") => (value === "diet" ? setDietOpen(true) : setEntryMode(value))}
+        options={[
+          { value: "quick", label: "Rápida", accessibilityLabel: "Adição rápida" },
+          { value: "items", label: "Alimentos", accessibilityLabel: "Escolher alimentos" },
+          ...(!initial && onDietSave ? [{ value: "diet" as const, label: "Minha dieta", accessibilityLabel: "Usar minha dieta" }] : []),
+        ]}
+      />
+      {dietState?.loading ? <Text style={s.helper}>Buscando dieta vinculada…</Text> : dietState?.error ? <Pressable accessibilityRole="button" onPress={dietState.retry} style={s.inlineLink}><Text style={s.error}>Não foi possível consultar sua dieta. Tentar novamente</Text></Pressable> : null}
       <MealCategoryPicker value={category} disabled={busy} onChange={(value, reference) => { setName(current => nameForCategory(current, category, value)); setCategory(value); if (reference) when.suggest(reference); }}/>
       <Field
         label="Nome da refeição"
         value={name}
-        onChange={setName}
+        onChange={(value) => { setName(value); if (invalid === "name") setInvalid(null); }}
         placeholder="Ex.: Marmita congelada"
+        error={invalid === "name" ? "Informe o nome." : undefined}
       />
-      <MealWhenFields value={when} category={category} disabled={busy}/>
       {entryMode === "items" ? (
         <View style={s.stack}>
           {foodState?.loading ? <ActivityIndicator accessibilityLabel="Carregando alimentos" color={c.link}/> : null}
-          {foodState?.error ? <Pressable accessibilityRole="button" onPress={foodState.retry} style={{minHeight:44,justifyContent:'center'}}><Text style={s.error}>Não foi possível carregar seus alimentos. Tentar novamente</Text></Pressable> : null}
+          {foodState?.error ? <Pressable accessibilityRole="button" onPress={foodState.retry} style={s.inlineLink}><Text style={s.error}>Não foi possível carregar seus alimentos. Tentar novamente</Text></Pressable> : null}
           {foods.length ? (
             <>
-              <Field label="Buscar alimento" value={foodSearch} onChange={setFoodSearch} placeholder="Nome do alimento"/>
-              {foods.filter(food => food.name.toLocaleLowerCase('pt-BR').includes(foodSearch.trim().toLocaleLowerCase('pt-BR'))).map((food) => (
-                <View key={food.id} style={s.foodLine}>
-                  <View style={s.grow}>
-                    <Text style={s.itemTitle}>{food.name}</Text>
-                    <Text style={s.helper}>
-                      {food.servingAmount}{" "}
-                      {food.servingUnit === "unit" ? "un" : food.servingUnit} ·{" "}
-                      {food.calories} kcal
-                    </Text>
-                  </View>
-                  <TextInput
-                    accessibilityLabel={`Quantidade de ${food.name} em ${food.servingUnit === "unit" ? "unidades" : food.servingUnit}`}
-                    placeholder="Ex.: 100"
-                    placeholderTextColor={c.textMuted}
-                    keyboardType="decimal-pad"
-                    value={quantities[food.id] ?? ""}
-                    onChangeText={(value) =>
-                      setQuantities((current) => ({
-                        ...current,
-                        [food.id]: formatDecimalInput(value),
-                      }))
-                    }
-                    style={[s.input, s.qty]}
-                  />
-                </View>
-              ))}
               <View style={s.preview}>
-                <Text style={s.itemTitle}>Total calculado</Text>
+                <Text style={s.itemTitle}>{chosenFoods.length ? `${chosenFoods.length} ${chosenFoods.length === 1 ? "alimento" : "alimentos"} · ${Math.round(preview.calories)} kcal` : "Nenhum alimento escolhido"}</Text>
                 <Text style={s.helper}>
-                  {Math.round(preview.calories)} kcal · Proteínas{" "}
-                  {formatNumber(preview.protein)} g · Carboidratos {formatNumber(preview.carbs)}{" "}
-                  g · Gorduras {formatNumber(preview.fat)} g
+                  {chosenFoods.length
+                    ? `Proteínas ${formatNumber(preview.protein)} g · Carboidratos ${formatNumber(preview.carbs)} g · Gorduras ${formatNumber(preview.fat)} g`
+                    : "Toque em + para somar uma porção ou digite a quantidade."}
                 </Text>
               </View>
+              <Field label="Buscar alimento" value={foodSearch} onChange={setFoodSearch} placeholder="Nome do alimento"/>
+              {listedFoods.map((food) => {
+                const unit = food.servingUnit === "unit" ? "un" : food.servingUnit;
+                const chosen = (optionalNumeric(quantities[food.id] ?? "") ?? 0) > 0;
+                return (
+                  <View key={food.id} style={[s.foodLine, chosen && s.foodLineChosen]}>
+                    <View style={s.grow}>
+                      <Text style={s.itemTitle}>{food.name}</Text>
+                      <Text style={s.helper}>
+                        {formatNumber(food.servingAmount)} {unit} · {Math.round(food.calories)} kcal
+                      </Text>
+                    </View>
+                    <TextInput
+                      accessibilityLabel={`Quantidade de ${food.name} em ${food.servingUnit === "unit" ? "unidades" : food.servingUnit}`}
+                      placeholder={unit}
+                      placeholderTextColor={c.textMuted}
+                      keyboardType="decimal-pad"
+                      value={quantities[food.id] ?? ""}
+                      onChangeText={(value) =>
+                        setQuantities((current) => ({
+                          ...current,
+                          [food.id]: formatDecimalInput(value),
+                        }))
+                      }
+                      style={[s.input, s.qty]}
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Somar uma porção de ${food.name}`}
+                      onPress={() => setQuantities((current) => ({ ...current, [food.id]: formatDecimalValue(Math.round(((optionalNumeric(current[food.id] ?? "") ?? 0) + food.servingAmount) * 100) / 100) }))}
+                      style={s.addServing}
+                    >
+                      <MaterialCommunityIcons name="plus" size={20} color={c.link} />
+                    </Pressable>
+                  </View>
+                );
+              })}
+              {hiddenFoods ? <Text style={s.helper}>Mais {hiddenFoods} {hiddenFoods === 1 ? "alimento" : "alimentos"} na sua lista. Busque pelo nome para encontrar.</Text> : null}
+              {!listedFoods.length ? <Text style={s.helper}>Nenhum alimento com esse nome.</Text> : null}
             </>
           ) : foodState?.loading || foodState?.error ? null : (
             <View style={s.stack}>
@@ -613,9 +666,10 @@ export function MealForm({
           <Field
             label="Calorias (kcal)"
             value={cals}
-            onChange={(value) => setCals(formatDecimalInput(value))}
+            onChange={(value) => { setCals(formatDecimalInput(value)); if (invalid === "calories") setInvalid(null); }}
             placeholder="Ex.: 650"
             numericField
+            error={invalid === "calories" ? "Informe as calorias." : undefined}
           />
           <Pressable
             accessibilityRole="checkbox"
@@ -624,12 +678,12 @@ export function MealForm({
             style={s.checkRow}
           >
             <View style={[s.checkbox, showMacros && s.checkboxChecked]}>
-              {showMacros ? <Text style={s.checkMark}>✓</Text> : null}
+              {showMacros ? <MaterialCommunityIcons name="check-bold" size={14} color={c.onPrimary} /> : null}
             </View>
             <Text style={[s.itemTitle, s.grow]}>Informar macronutrientes</Text>
+            <Text style={s.helper}>opcional</Text>
           </Pressable>
           {showMacros ? <>
-          <Text style={s.helper}>Todos opcionais: preencha só o que souber.</Text>
           <Field
             label="Proteínas (g)"
             value={protein}
@@ -661,6 +715,7 @@ export function MealForm({
           </> : null}
         </View>
       )}
+      <MealWhenFields value={when} category={category} disabled={busy}/>
     </FormModal>
   );
 }
@@ -757,7 +812,7 @@ export function ExpenditureForm({
       setError(
         mode === "manual"
           ? "Informe o gasto total em kcal, um número inteiro positivo."
-          : "Revise altura (80 a 250 cm), peso e calorias dos exercícios; os valores não podem ser negativos.",
+          : `Revise altura (80 a 250 cm), peso (${BODY_WEIGHT_MIN_KG} a ${BODY_WEIGHT_MAX_KG} kg) e calorias dos exercícios; os valores não podem ser negativos.`,
       );
       return;
     }
@@ -987,10 +1042,18 @@ export function MeasurementForm({
       notes: notes.trim() || null,
     });
     if (!parsed.success) {
+      const weightIssue = parsed.error.issues.some((issue) => issue.path[0] === "weightKg");
+      const measureIssue = parsed.error.issues.some((issue) => typeof issue.path[0] === "string" && issue.path[0].endsWith("Cm"));
       setError(
-        (entryMode === "weight" || (!entryMode && mode === "weight"))
-          ? "Informe uma data válida e um peso positivo."
-          : "Informe uma data válida e ao menos uma medida positiva.",
+        !isoDate
+          ? "Informe uma data válida no formato DD/MM/AAAA."
+          : weightIssue
+            ? `Confira o peso: informe um valor entre ${BODY_WEIGHT_MIN_KG} e ${BODY_WEIGHT_MAX_KG} kg, por exemplo 80 ou 80,5.`
+            : measureIssue
+              ? `Confira as medidas: cada uma deve ficar entre ${BODY_CIRCUMFERENCE_MIN_CM} e ${BODY_CIRCUMFERENCE_MAX_CM} cm.`
+              : (entryMode === "weight" || (!entryMode && mode === "weight"))
+                ? "Informe o peso para salvar."
+                : "Informe ao menos uma medida para salvar.",
       );
       return;
     }
@@ -1094,14 +1157,15 @@ export function FavoriteForm({
   const [multiplier, setMultiplier] = useState("1");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const { colors: c } = useAppTheme();
-  const s = styles(c);
+  const [renaming, setRenaming] = useState(false);
+  const s = styles(useAppTheme().colors);
   const rename = async () => {
     if (name.trim().length < 2) {
       setError("Informe um nome válido.");
       return;
     }
     setBusy(true);
+    setError("");
     try {
       await onRename(name.trim());
     } catch {
@@ -1118,29 +1182,49 @@ export function FavoriteForm({
       return;
     }
     setBusy(true);
+    setError("");
     try {
       await onReuse(isoDate, time, amount, category);
-    } catch {
-      setError("Não foi possível registrar a refeição. Confira a conexão e tente novamente.");
+    } catch (cause) {
+      setError(saveError(cause, "Não foi possível registrar a refeição neste aparelho."));
     } finally {
       setBusy(false);
     }
   };
   return (
-    <Modal
-      visible
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={onClose}
+    <FormModal
+      title={favorite.name}
+      busy={busy}
+      error={error}
+      saveLabel="Registrar nesta data"
+      onClose={onClose}
+      onSave={() => void reuse()}
     >
-      <SafeAreaView style={s.safe}>
-        <View style={s.header}>
-          <Text accessibilityRole="header" style={s.title}>Refeição favorita</Text>
-          <Pressable accessibilityRole="button" disabled={busy} onPress={onClose} hitSlop={8} style={s.close}>
-            <Text style={s.link}>Fechar</Text>
-          </Pressable>
+      <Text style={s.helper}>
+        {Math.round(favorite.calories)} kcal por porção. A favorita e os registros anteriores não mudam.
+      </Text>
+      <View style={s.row}>
+        <View style={s.grow}>
+          <Field
+            label="Porções"
+            value={multiplier}
+            onChange={(value) => setMultiplier(formatDecimalInput(value, 2, 2))}
+            placeholder="Ex.: 1"
+            numericField
+          />
         </View>
-        <ScrollView contentContainerStyle={s.content}>
+        {(["0,5", "1", "2"] as const).map((value) => (
+          <Choice key={value} value={value} current={multiplier} label={`${value}×`} onPress={setMultiplier} />
+        ))}
+      </View>
+      <MealCategoryPicker value={category} disabled={busy} onChange={(value, reference) => { setCategory(value); if (reference) when.suggest(reference); }}/>
+      <MealWhenFields value={when} category={category} disabled={busy}/>
+      <View style={s.divider} />
+      <Pressable accessibilityRole="button" aria-expanded={renaming} onPress={() => setRenaming((value) => !value)} style={s.inlineLink}>
+        <Text style={s.link}>{renaming ? "Cancelar renomeação" : "Renomear favorita"}</Text>
+      </Pressable>
+      {renaming ? (
+        <>
           <Field
             label="Nome da favorita"
             value={name}
@@ -1154,37 +1238,9 @@ export function FavoriteForm({
           >
             <Text style={s.secondaryText}>Salvar novo nome</Text>
           </Pressable>
-          <View style={s.divider} />
-          <Text style={s.section}>Usar em uma nova refeição</Text>
-          <Text style={s.helper}>
-            Ajuste a quantidade de porções; calorias e nutrientes acompanham
-            na mesma proporção. A favorita e os registros anteriores não mudam.
-          </Text>
-          <MealCategoryPicker value={category} disabled={busy} onChange={(value, reference) => { setCategory(value); if (reference) when.suggest(reference); }}/>
-          <MealWhenFields value={when} category={category} disabled={busy}/>
-          <Field
-            label="Porções"
-            value={multiplier}
-            onChange={(value) => setMultiplier(formatDecimalInput(value, 2, 2))}
-            placeholder="Ex.: 1"
-            numericField
-          />
-          <Text style={s.helper}>1 = a porção salva · 0,5 = meia porção · 2 = porção dobrada</Text>
-          {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
-          <Pressable accessibilityRole="button"
-            disabled={busy}
-            onPress={() => void reuse()}
-            style={[s.primary, busy && s.disabled]}
-          >
-            {busy ? (
-              <ActivityIndicator color={c.onPrimary} />
-            ) : (
-              <Text style={s.primaryText}>Registrar nesta data</Text>
-            )}
-          </Pressable>
-        </ScrollView>
-      </SafeAreaView>
-    </Modal>
+        </>
+      ) : null}
+    </FormModal>
   );
 }
 
@@ -1193,7 +1249,8 @@ const styles = (c: AppPalette) =>
     safe: { flex: 1, backgroundColor: c.background },
     flex: { flex: 1 },
     header: {
-      padding: 20,
+      paddingHorizontal: 20,
+      paddingVertical: 12,
       flexDirection: "row",
       alignItems: "center",
       gap: 12,
@@ -1229,7 +1286,7 @@ const styles = (c: AppPalette) =>
     radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.primary },
     content: {
       padding: 20,
-      paddingBottom: 48,
+      paddingBottom: 24,
       gap: 13,
       maxWidth: 680,
       width: "100%",
@@ -1272,12 +1329,16 @@ const styles = (c: AppPalette) =>
     choiceText: { color: c.textMuted, fontSize: 12, fontWeight: "700" },
     choiceTextSelected: { color: c.onPrimary, fontSize: 12, fontWeight: "800" },
     primary: {
+      minHeight: 52,
       backgroundColor: c.primary,
       borderRadius: 16,
-      padding: 16,
+      paddingHorizontal: 16,
       alignItems: "center",
-      marginTop: 4,
+      justifyContent: "center",
     },
+    footer: { paddingHorizontal: 20, paddingVertical: 12, gap: 8, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.background },
+    addServing: { width: 44, height: 44, borderRadius: 12, backgroundColor: c.primarySoft, alignItems: "center", justifyContent: "center" },
+    foodLineChosen: { borderColor: c.primary, backgroundColor: c.primarySoft },
     primaryText: { color: c.onPrimary, fontWeight: "800" },
     secondary: {
       borderWidth: 1,
@@ -1301,7 +1362,7 @@ const styles = (c: AppPalette) =>
       padding: 11,
     },
     itemTitle: { color: c.text, fontWeight: "800" },
-    qty: { width: 88, textAlign: "center" },
+    qty: { width: 76, textAlign: "center" },
     preview: {
       backgroundColor: c.primarySoft,
       borderRadius: 16,

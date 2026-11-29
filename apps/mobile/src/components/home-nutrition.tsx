@@ -39,7 +39,7 @@ export function HomeNutrition({ date, workout, refreshSignal = 0 }: { date: stri
   ];
   return <View style={{ gap: 8 }}><HomeAccompaniment panels={panels}/><MealSyncStatus/>
     {notice ? <Text accessibilityLiveRegion="polite" style={{ color: c.link }}>{notice}</Text> : null}
-    {form ? <QuickMealForm date={date} onClose={() => setForm(false)} onSaved={async savedDate => { setForm(false); setNotice(savedDate === date ? 'Refeição salva neste aparelho.' : 'Refeição salva neste aparelho na data escolhida.'); await summary.refresh(); }}/> : null}
+    {form ? <QuickMealForm date={date} onClose={() => setForm(false)} onSaved={async savedDate => { setForm(false); setNotice(savedDate === date ? 'Refeição registrada.' : 'Refeição registrada na data escolhida.'); await summary.refresh(); }}/> : null}
   </View>;
 }
 

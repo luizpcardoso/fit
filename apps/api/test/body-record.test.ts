@@ -12,6 +12,14 @@ test('peso e medidas possuem payloads independentes, mantendo a leitura de regis
   assert.equal(bodyMeasurementInputSchema.safeParse({ date: '2026-11-02', ...bodyValuesForEntry(values, 'measurements') }).success, true);
   assert.equal(bodyMeasurementInputSchema.safeParse({ date: '2026-11-02', ...bodyValuesForEntry({ weightKg: 75, waistCm: null }, 'measurements') }).success, false);
 });
+test('peso e medidas fora de uma faixa plausível são recusados', () => {
+  const valid = (input: Record<string, number>) => bodyMeasurementInputSchema.safeParse({ date: '2026-11-02', ...input }).success;
+  assert.equal(valid({ weightKg: 80.5 }), true);
+  assert.equal(valid({ weightKg: 0.75 }), false);
+  assert.equal(valid({ weightKg: 351 }), false);
+  assert.equal(valid({ waistCm: 5 }), false);
+  assert.equal(valid({ waistCm: 82 }), true);
+});
 test('lembretes são desligados por padrão, independentes e validam horário e preferências corrompidas', () => {
   assert.deepEqual(readBodyReminders(null), defaultBodyReminders());
   assert.deepEqual(readBodyReminders('bad'), defaultBodyReminders());

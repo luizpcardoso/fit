@@ -235,7 +235,9 @@ export class InjectableRepository implements InjectableStore {
       if (!item?.active || !item.weekdays.includes(weekdayFromDate(date)))
         return false;
       await this.db.query(
-        "INSERT INTO injectable_applications (id,user_id,injectable_id,application_date,dose,unit,custom_unit,applied_at,created_at) VALUES (?,?,?,?,?,?,?,UTC_TIMESTAMP(),UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE id=id",
+        // The half-life estimate needs the moment of the dose. Marking today uses now; a
+        // retroactive date has no time, so it assumes noon in Brasília (15:00 UTC), never later than now.
+        "INSERT INTO injectable_applications (id,user_id,injectable_id,application_date,dose,unit,custom_unit,applied_at,created_at) VALUES (?,?,?,?,?,?,?,LEAST(UTC_TIMESTAMP(),TIMESTAMP(?,'15:00:00')),UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE id=id",
         {
           replacements: [
             randomUUID(),
@@ -245,6 +247,7 @@ export class InjectableRepository implements InjectableStore {
             item.dose,
             item.unit,
             item.customUnit ?? null,
+            date,
           ],
           type: QueryTypes.INSERT,
           transaction,

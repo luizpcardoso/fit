@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { QueryTypes, type Sequelize } from 'sequelize';
-import { pageWindow, type CardioActivity, type CardioIntensity, type CardioSession, type CardioSessionInput, type Page, type PageQuery } from '@fit/contracts';
+import { pageWindow, type CardioActivity, type CardioIntensity, type CardioSession, type CardioSessionInput, type CardioSessionUpdate, type Page, type PageQuery } from '@fit/contracts';
 
 export const cardioMetValues: Record<CardioActivity, Record<CardioIntensity, number>> = {
   walking: { light: 2.8, moderate: 3.8, intense: 4.8 },
@@ -28,6 +28,18 @@ const mapCardio = (row: CardioRow): CardioSession => ({
   createdAt: new Date(row.created_at).toISOString(), updatedAt: new Date(row.updated_at).toISOString(),
 });
 
+/** Stored columns for an estimated or informed session; the API alone computes calories. */
+function cardioValues(input: CardioSessionUpdate) {
+  const estimated = input.mode === 'estimated';
+  const met = estimated ? cardioMetValues[input.activity][input.intensity] : null;
+  return {
+    activity: estimated ? input.activity : null, intensity: estimated ? input.intensity : null,
+    durationMinutes: input.durationMinutes ?? null, weightKg: estimated ? input.weightKg : null, met,
+    calories: estimated ? estimateCardioCalories(met!, input.weightKg, input.durationMinutes) : Math.round(input.calories),
+    source: estimated ? null : input.source,
+  };
+}
+
 export class CardioRepository {
   constructor(private db: Sequelize) {}
 
@@ -48,15 +60,24 @@ export class CardioRepository {
 
   async create(userId: string, input: CardioSessionInput) {
     const id = randomUUID();
-    const estimated = input.mode === 'estimated';
-    const met = estimated ? cardioMetValues[input.activity][input.intensity] : null;
-    const calories = estimated ? estimateCardioCalories(met!, input.weightKg, input.durationMinutes) : Math.round(input.calories);
+    const v = cardioValues(input);
     await this.db.query('INSERT INTO cardio_sessions (id,user_id,session_date,mode,activity,intensity,duration_minutes,weight_kg,met,calories,source,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(),UTC_TIMESTAMP())', {
-      replacements: [id, userId, input.date, input.mode, estimated ? input.activity : null, estimated ? input.intensity : null, input.durationMinutes ?? null, estimated ? input.weightKg : null, met, calories, estimated ? null : input.source],
+      replacements: [id, userId, input.date, input.mode, v.activity, v.intensity, v.durationMinutes, v.weightKg, v.met, v.calories, v.source],
       type: QueryTypes.INSERT,
     });
     const [created] = await this.db.query<CardioRow>(`SELECT ${columns} FROM cardio_sessions WHERE id=? AND user_id=?`, { replacements: [id, userId], type: QueryTypes.SELECT });
     return mapCardio(created);
+  }
+
+  /** Replaces the session's values (mode included) and recalculates the calories; the day never changes. Null when it is not the user's. */
+  async update(userId: string, id: string, input: CardioSessionUpdate) {
+    const v = cardioValues(input);
+    await this.db.query('UPDATE cardio_sessions SET mode=?,activity=?,intensity=?,duration_minutes=?,weight_kg=?,met=?,calories=?,source=?,updated_at=UTC_TIMESTAMP() WHERE id=? AND user_id=?', {
+      replacements: [input.mode, v.activity, v.intensity, v.durationMinutes, v.weightKg, v.met, v.calories, v.source, id, userId],
+      type: QueryTypes.UPDATE,
+    });
+    const [updated] = await this.db.query<CardioRow>(`SELECT ${columns} FROM cardio_sessions WHERE id=? AND user_id=?`, { replacements: [id, userId], type: QueryTypes.SELECT });
+    return updated ? mapCardio(updated) : null;
   }
 
   async delete(userId: string, id: string) {

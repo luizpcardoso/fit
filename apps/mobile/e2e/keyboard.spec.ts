@@ -90,7 +90,7 @@ for (const width of [320, 390]) test(`escrita com teclado e troca de campo: ${wi
   await writeVisible(page, page.getByLabel('Mensagem de feedback'), 'Mensagem longa para verificar a escrita.\n'.repeat(25));
   await keyboard(page, 844);
 
-  await page.goto('/groups');
+  await page.goto('/social-groups');
   await page.getByLabel('Criar grupo', {exact:true}).click();
   await keyboard(page, 360);
   await writeVisible(page, page.getByLabel('Descrição do grupo'), 'Descrição visível com teclado aberto.');
@@ -128,7 +128,7 @@ for (const width of [320, 390]) test(`escrita com teclado e troca de campo: ${wi
   await keyboard(page, 844);
 
   await page.goto('/body-measurements');
-  await page.getByText('+ Registrar',{exact:true}).click();
+  await page.getByRole('button',{name:'Registrar medidas'}).first().click();
   await keyboard(page, 390);
   await writeVisible(page, page.getByLabel('Observações · opcional',{exact:true}), 'Observação para verificar a rolagem.');
   await keyboard(page, 844);

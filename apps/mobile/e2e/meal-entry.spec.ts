@@ -65,7 +65,7 @@ for (const theme of ['light', 'dark']) test(`refeição: categoria, nome livre, 
   await page.getByLabel('Calorias (kcal)', { exact: true }).fill('500');
   offline = true;
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
-  await expect(page.getByTestId('home-scroll').getByText('Refeição salva neste aparelho.', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('home-scroll').getByText('Refeição registrada.', { exact: true })).toBeVisible();
   expect(await meals()).toHaveLength(0);
   offline = false;
   await sendSaved(page);
@@ -80,6 +80,8 @@ for (const theme of ['light', 'dark']) test(`refeição: categoria, nome livre, 
   await expect(page.getByLabel('Horário exato (HH:MM)', { exact: true })).toHaveValue('12:47');
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Editar Marmita congelada', exact: true })).toBeVisible();
+  // The list stays on screen while the edit is saved, so wait for the API instead of for the card.
+  await expect.poll(async () => (await meals())[0]?.category).toBe('breakfast');
   expect((await meals())[0]).toMatchObject({ name: 'Marmita congelada', category: 'breakfast', time: '12:47' });
   await page.getByRole('button', { name: 'Favoritar Marmita congelada', exact: true }).click();
   await page.getByRole('tab', { name: 'Favoritas', exact: true }).click();
@@ -106,10 +108,11 @@ for (const theme of ['light', 'dark']) test(`refeição: categoria, nome livre, 
   await page.getByLabel('Calorias (kcal)', { exact: true }).fill('80');
   await page.clock.setFixedTime(new Date(`${today}T09:41:00-03:00`));
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
-  await expect(page.getByTestId('home-scroll').getByText('Refeição salva neste aparelho.', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('home-scroll').getByText('Refeição registrada.', { exact: true })).toBeVisible();
   await sendSaved(page);
   expect((await meals()).find((meal: { name: string }) => meal.name === 'Fruta fresca')).toMatchObject({ time: '09:41', category: 'supper', calories: 80 });
   await page.getByRole('button', { name: 'Adicionar refeição', exact: true }).click();
+  await page.getByRole('button', { name: /^Dia da refeição: .*Alterar dia$/ }).click();
   await page.getByRole('button', { name: 'Alterar data da refeição', exact: true }).click();
   await page.getByLabel('Data da refeição', { exact: true }).fill(pastInput);
   await expect(page.getByRole('radio', { name: 'Agora', exact: true })).toBeDisabled();
@@ -118,7 +121,7 @@ for (const theme of ['light', 'dark']) test(`refeição: categoria, nome livre, 
   await page.getByLabel('Nome da refeição', { exact: true }).fill('Pão com ovo');
   await page.getByLabel('Calorias (kcal)', { exact: true }).fill('250');
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
-  await expect(page.getByText('Refeição salva neste aparelho na data escolhida.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Refeição registrada na data escolhida.', { exact: true })).toBeVisible();
   await sendSaved(page);
   expect((await meals(pastDate))[0]).toMatchObject({ date: pastDate, time: '07:30', name: 'Pão com ovo', category: 'breakfast' });
 
@@ -128,7 +131,7 @@ for (const theme of ['light', 'dark']) test(`refeição: categoria, nome livre, 
   await page.getByLabel('Nome da refeição', { exact: true }).fill('Arroz do almoço');
   await page.getByLabel('Quantidade de Arroz integral em g', { exact: true }).fill('150');
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
-  await expect(page.getByTestId('home-scroll').getByText('Refeição salva neste aparelho.', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('home-scroll').getByText('Refeição registrada.', { exact: true })).toBeVisible();
   await sendSaved(page);
   expect((await meals()).find((meal: { name: string }) => meal.name === 'Arroz do almoço')).toMatchObject({ name: 'Arroz do almoço', category: 'lunch', time: '12:30', calories: 195, mode: 'items' });
   expect(errors).toEqual([]);
@@ -174,7 +177,7 @@ for (const theme of ['light', 'dark']) test(`refeição da dieta: metadados pess
   await page.getByRole('radio', { name: 'Selecionar horário', exact: true }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: `artifacts/ux-review/meal-diet-${theme}-320.png` });
   await page.getByRole('button', { name: 'Registrar consumo da dieta', exact: true }).click();
-  await expect(page.getByTestId('home-scroll').getByText('Refeição salva neste aparelho.', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('home-scroll').getByText('Refeição registrada.', { exact: true })).toBeVisible();
   await sendSaved(page);
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const meals = await (await request.get(`${apiURL}/nutrition/meals?date=${today}`, { headers })).json();

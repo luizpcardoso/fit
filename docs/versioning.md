@@ -1,6 +1,6 @@
 # Versionamento do aplicativo
 
-A versão pública segue `MAIOR.INSTALAÇÃO.OTA`, com duas casas nos dois últimos grupos. A versão atual é `1.08.00`.
+A versão pública segue `MAIOR.INSTALAÇÃO.OTA`, com duas casas nos dois últimos grupos. A versão atual é `1.08.01`.
 
 - Mudança compatível com atualização automática: incrementar o último grupo, por exemplo `1.07.09`.
 - Mudança que exige reinstalação: incrementar o grupo de instalação e zerar o último, por exemplo `1.08.00`; incrementar também `android.versionCode`.
@@ -218,3 +218,11 @@ Downloads integrais de `orami-1.0.7-android.apk` e do alias `/downloads/fit.apk`
 - Typecheck dos workspaces, lint mobile, suíte padrão, quatro integrações MySQL da comunidade e dois E2E de download aprovados. APK release compilado e assinatura validada. Nenhum aparelho Android físico conectado para homologação.
 - Manifesto de download ativado por renomeação atômica após conferir tamanho e hash no servidor; alias `/downloads/fit.apk` e checksums atualizados. Os downloads públicos integrais do APK versionado e do alias reproduziram tamanho/SHA-256 locais; os dois botões do site mostram a 1.08.00 e apontam ao novo APK. Home, portal e `/health` respondem 200; grupos sem sessão e login inválido respondem 401.
 - Backup privado do banco, mídia, fontes e metadados anteriores em `deploy/backups/release-10800-20261114`, no servidor, e `~/.local/share/fit/deployment-backups/release-10800-20261114`, localmente. Imagem anterior da API preservada como `fit-server-api:before-10800-20261114`. APKs e manifestos OTA anteriores mantidos. Contêiner MySQL temporário de validação removido.
+
+### Atualização automática 1.08.01 — 29/11/2026
+
+- Fontes da `main` no commit `7f0f163`. Inclui o primeiro acesso em três passos (objetivo, dados da estimativa e meta semanal), o atalho único "Completar dados" na Home e na Nutrição, a troca de dia e a correção de sessões no cardio e os ajustes de dados, transições, layout e fluxo da revisão geral de UX.
+- Atualização automática assinada `671f107e-ef4b-4738-b9d5-db317e6473f3` para o runtime `c554649282e9ad3f8ad0b5527e5a11264342372e` do instalador 1.08.00. Manifesto ativado atomicamente após enviar os assets. Assinatura, SHA-256 do bundle público, versão 1.08.01 e API HTTPS de produção conferidos. O download do site continua no APK 1.08.00, que recebe esta atualização ao iniciar.
+- API recompilada e saudável, com a nova rota `PUT /cardio-sessions/:id`; nenhuma migração. Home e `/health` respondem 200; a correção de cardio sem sessão e o login inválido respondem 401. O proxy já tinha a rota `/paletas/` e não foi alterado.
+- Typecheck dos workspaces, lint mobile e suíte padrão aprovados. Integração MySQL do cardio e E2E do primeiro acesso e do cardio (temas claro e escuro) aprovados em banco temporário isolado, já removido. Nenhum aparelho Android físico conectado para homologação.
+- Backup privado do banco, dos fontes e do índice de atualizações anteriores em `deploy/backups/release-10801-20261129`, no servidor, e `~/.local/share/fit/deployment-backups/release-10801-20261129`, localmente. Imagem anterior da API preservada como `fit-server-api:before-10801-20261129`.

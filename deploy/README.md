@@ -90,3 +90,9 @@ A origem MySQL 9.4 foi migrada por dump lógico para um volume separado em MySQL
 O arquivo `deploy/backups/pre-update-20261030/compose-before-lts.yaml` e os dumps privados registram a origem. Não fazer downgrade de arquivos de dados LTS. Depois de novas gravações no banco atual, um rollback precisa preservar e reconciliar essas gravações; não basta voltar ao volume antigo. O container descartável de validação e suas permissões de banco de teste foram removidos.
 
 Referências: [releases MySQL de outubro de 2026](https://blogs.oracle.com/mysql/mysql-october-2026-ga-releases-now-available) e [caminhos de upgrade suportados](https://dev.mysql.com/doc/refman/9.7/en/upgrade-paths.html).
+
+## Simulador Paleta
+
+`https://orami.com.br/paletas/` encaminha para `paletas-web:80` na rede `fit_web_preview_default`. É um serviço estático separado, em `~/apps/paletas`, sem banco ou login do Orami. A porta de diagnóstico `4180` fica somente em loopback. A rota `/paletas` redireciona para `/paletas/`, preservando URLs relativas dos arquivos.
+
+A configuração e os arquivos do simulador pertencem ao projeto `armarios/simulador/deploy` no computador de desenvolvimento. No servidor, o Compose é `~/apps/paletas/compose.yaml`; `releases/current` aponta para a versão ativa. Para atualizar ou reverter, altere esse link atomicamente e recarregue o nginx do serviço Paleta. Não remova a rota no proxy ou o alias da rede durante atualizações do Orami. O serviço do simulador se chama `paletas`; não use `web`, pois esse nome é o destino do túnel na mesma rede. O subdomínio `paletas.orami.com.br` ainda não está configurado no DNS/túnel.
